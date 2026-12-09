@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   MNEC design tokens (Tailwind 4 @theme)
+   navy   – reactor vessel / ink          glow – Cherenkov cyan
+   paper  – cool off-white surfaces       fuel – amber accent
+   ------------------------------------------------------------------ */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+
+  --color-navy-950: #071a2e;
+  --color-navy-900: #0b2239;
+  --color-navy-800: #12304f;
+  --color-navy-700: #1c4570;
+  --color-navy-600: #2a5c8d;
+  --color-navy-300: #8fa8c2;
+  --color-navy-100: #dde6f0;
+
+  --color-paper: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-line: #d9e1ea;
+  --color-muted: #4a5b6e;
+
+  --color-glow-100: #ddf4fa;
+  --color-glow-500: #19b5d8;
+  --color-glow-700: #0b7c98;
+
+  --color-fuel-100: #fbefd9;
+  --color-fuel-500: #e6a23c;
+  --color-fuel-700: #94590a;
+
+  --color-danger-100: #fde8e8;
+  --color-danger-700: #a32020;
+  --color-ok-100: #def3e6;
+  --color-ok-700: #17663a;
+
+  --shadow-lift: 0 1px 2px rgb(11 34 57 / 0.06), 0 8px 24px -12px rgb(11 34 57 / 0.25);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-navy-900);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-glow-100); color: var(--color-navy-950); }
+
+  :focus-visible {
+    outline: 2px solid var(--color-glow-700);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  /* controls on dark surfaces */
+  .on-dark :focus-visible { outline-color: var(--color-glow-500); }
+}
+
+@layer components {
+  /* Long-form reading (news bodies, articles) */
+  .reading {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.75;
+    max-width: 68ch;
+  }
+  .reading > * + * { margin-top: 1.1em; }
+  .reading h2 { font-family: var(--font-sans); font-size: 1.5rem; margin-top: 2em; }
+  .reading h3 { font-family: var(--font-sans); font-size: 1.2rem; margin-top: 1.6em; }
+  .reading a { color: var(--color-glow-700); text-decoration: underline; text-underline-offset: 3px; }
+  .reading ul { list-style: disc; padding-left: 1.4em; }
+  .reading ol { list-style: decimal; padding-left: 1.4em; }
+  .reading blockquote {
+    border-left: 3px solid var(--color-fuel-500);
+    padding-left: 1rem;
+    color: var(--color-muted);
+    font-style: italic;
+  }
+  .reading code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+    background: var(--color-navy-100);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+  .reading pre {
+    background: var(--color-navy-900);
+    color: #e8eef5;
+    padding: 1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+  }
+  .reading pre code { background: none; padding: 0; color: inherit; }
+  .reading img { max-width: 100%; border-radius: 6px; }
+  .reading table { width: 100%; border-collapse: collapse; font-family: var(--font-sans); font-size: 0.95rem; }
+  .reading th, .reading td { border: 1px solid var(--color-line); padding: 0.5rem 0.75rem; text-align: left; }
+  .reading th { background: var(--color-navy-100); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Home hero motion (reactor lattice) ---------------------------------- */
+@keyframes cell-pulse {
+  0%, 100% { opacity: 0.06; }
+  50% { opacity: 0.55; }
+}
+@keyframes track-run {
+  from { stroke-dashoffset: 420; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---- Swiper theme (gallery slider) --------------------------------------- */
+.swiper {
+  --swiper-navigation-color: #fff;
+  --swiper-navigation-size: 22px;
+  --swiper-pagination-color: #e6a23c;
+  --swiper-pagination-bullet-inactive-color: #fff;
+  --swiper-pagination-bullet-inactive-opacity: 0.55;
+}
+
+/* Equations: long display equations scroll instead of widening the page */
+.reading .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
+.reading .katex { font-size: 1.08em; }

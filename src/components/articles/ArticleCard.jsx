@@ -1,0 +1,23 @@
+import { Link } from 'react-router-dom'
+import { LABELS, formatDate, truncate } from '@/lib/format'
+
+/** Text-first: member writing is the point, so the title carries the card. A cover is optional. */
+export default function ArticleCard({ article, showCover = false }) {
+  return (
+    <Link to={`/articles/${article.slug}`} className="group flex h-full flex-col border-t-2 border-navy-900 pt-4">
+      {showCover && article.cover_image_url && (
+        <img src={article.cover_image_url} alt="" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-md object-cover" />
+      )}
+      <p className="text-sm font-medium text-glow-700">{LABELS.article[article.category] ?? 'Article'}</p>
+      <h3 className="mt-2 font-serif text-2xl font-semibold leading-snug group-hover:text-glow-700">{article.title}</h3>
+      {article.excerpt && <p className="mt-3 line-clamp-3 text-muted">{truncate(article.excerpt, 200)}</p>}
+      {article.tags?.length > 0 && (
+        <p className="mt-3 text-sm text-muted">{article.tags.slice(0, 3).map((t) => `#${t}`).join('  ')}</p>
+      )}
+      <p className="mt-auto pt-4 text-sm text-muted">
+        {article.author_name}
+        {article.published_at && <> · <time dateTime={article.published_at}>{formatDate(article.published_at)}</time></>}
+      </p>
+    </Link>
+  )
+}
