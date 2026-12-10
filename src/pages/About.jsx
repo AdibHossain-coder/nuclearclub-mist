@@ -16,9 +16,18 @@ export default function About() {
       <title>About — MNEC</title>
 
       <header className="border-b border-line bg-white">
-        <Container className="py-12 sm:py-16">
-          <h1 className="max-w-3xl text-4xl sm:text-5xl">About MNEC</h1>
-          <p className="mt-6 max-w-3xl text-xl leading-relaxed text-navy-800">{about.intro}</p>
+        <Container className="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
+          <div>
+            <h1 className="max-w-3xl text-4xl sm:text-5xl">About MNEC</h1>
+            <p className="mt-6 max-w-3xl text-xl leading-relaxed text-navy-800">{about.intro}</p>
+          </div>
+          <img
+            src="/images/mnec-logo.webp"
+            alt="MIST Nuclear Engineering Club emblem, established 2023"
+            width="640"
+            height="640"
+            className="hidden size-60 object-contain lg:block xl:size-72"
+          />
         </Container>
       </header>
 
