@@ -36,6 +36,7 @@ exception when duplicate_object then null; end $$;
 -- 1.1 Offline membership numbers issued by the club
 create table if not exists public.valid_memberships (
   membership_number text primary key,
+  student_id        text,
   is_claimed        boolean not null default false,
   assigned_role     public.user_role not null default 'member',
   claimed_by        uuid references auth.users (id) on delete set null,
@@ -44,11 +45,31 @@ create table if not exists public.valid_memberships (
   created_at        timestamptz not null default now(),
   constraint membership_number_normalised
     check (membership_number <> '' and membership_number = upper(btrim(membership_number))),
+  constraint valid_membership_student_id_normalised
+    check (student_id is null or (btrim(student_id) <> '' and student_id = upper(btrim(student_id)))),
   constraint membership_assigned_role_valid
     check (assigned_role in ('member', 'admin')),
   constraint membership_claim_consistent
     check (is_claimed or claimed_by is null)
 );
+
+alter table public.valid_memberships
+  add column if not exists student_id text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'valid_membership_student_id_normalised'
+  ) then
+    alter table public.valid_memberships
+      add constraint valid_membership_student_id_normalised
+      check (student_id is null or (btrim(student_id) <> '' and student_id = upper(btrim(student_id))));
+  end if;
+end $$;
+
+create unique index if not exists idx_valid_memberships_student_id_unique
+  on public.valid_memberships (student_id)
+  where student_id is not null;
 
 -- 1.2 One profile per signed-up user (created only by the signup trigger)
 create table if not exists public.profiles (
@@ -317,9 +338,8 @@ end $$;
 
 -- 4.1 Membership verification at signup ---------------------------------
 -- Runs inside the same transaction as the auth.users insert. If the number
--- is unknown or already claimed, the exception rolls back the signup.
--- Only name / student_id / batch / membership_number are read from the
--- user-editable metadata. The role ALWAYS comes from valid_memberships.
+-- is unknown, already claimed, or assigned to a different student_id, the
+-- exception rolls back the signup.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -346,6 +366,10 @@ begin
   end if;
   if v_row.is_claimed then
     raise exception 'MEMBERSHIP_ALREADY_CLAIMED: this membership number is already registered.'
+      using errcode = 'P0001';
+  end if;
+  if v_row.student_id is not null and upper(v_student_id) <> v_row.student_id then
+    raise exception 'STUDENT_ID_MISMATCH: this membership number is not assigned to your student ID.'
       using errcode = 'P0001';
   end if;
 
@@ -497,27 +521,38 @@ end $$;
 -- ---------------------------------------------------------------------
 
 -- 6.1 Friendly pre-check on the Register page (the trigger remains the
---     real gate). Returns only true/false. Turn on CAPTCHA in Supabase Auth
---     to make bulk guessing impractical.
-create or replace function public.check_membership_number(p_number text)
+--     real gate). Returns only true/false.
+drop function if exists public.check_membership_number(text);
+
+create or replace function public.check_membership_number(
+  p_number text,
+  p_student_id text default null
+)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (
-    select 1 from public.valid_memberships
-     where membership_number = upper(btrim(p_number)) and not is_claimed);
+    select 1
+      from public.valid_memberships
+     where membership_number = upper(btrim(p_number))
+       and not is_claimed
+       and (
+         student_id is null
+         or student_id = upper(btrim(coalesce(p_student_id, '')))
+       )
+  );
 $$;
 
--- 6.2 Bulk-add membership numbers (CSV / pasted list). Duplicates are skipped.
-create or replace function public.admin_add_memberships(
-  p_numbers text[],
+-- 6.2 Bulk-add membership_number + student_id pairs. Duplicates are skipped.
+create or replace function public.admin_add_membership_pairs(
+  p_entries jsonb,
   p_role    public.user_role default 'member')
 returns table (inserted integer, skipped integer)
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_clean text[];
-  v_ins   integer;
+  v_ins   integer := 0;
+  v_total integer := 0;
 begin
   if not public.is_admin() then
     raise exception 'Admins only.' using errcode = '42501';
@@ -526,20 +561,37 @@ begin
     raise exception 'Role must be member or admin.' using errcode = 'P0001';
   end if;
 
-  select coalesce(array_agg(distinct upper(btrim(t.n))), '{}')
-    into v_clean
-    from unnest(p_numbers) as t(n)
-   where btrim(coalesce(t.n, '')) <> '';
-
-  with ins as (
-    insert into public.valid_memberships (membership_number, assigned_role)
-    select unnest(v_clean), p_role
-    on conflict do nothing
+  with raw_items as (
+    select
+      upper(btrim(coalesce(elem ->> 'membership_number', ''))) as membership_number,
+      nullif(upper(btrim(coalesce(elem ->> 'student_id', ''))), '') as student_id
+    from jsonb_array_elements(coalesce(p_entries, '[]'::jsonb)) as elem
+  ),
+  clean_items as (
+    select distinct on (membership_number)
+      membership_number,
+      student_id
+    from raw_items
+    where membership_number <> ''
+  ),
+  ins as (
+    insert into public.valid_memberships (membership_number, student_id, assigned_role)
+    select c.membership_number, c.student_id, p_role
+    from clean_items c
+    where c.student_id is null
+       or not exists (
+         select 1 from public.valid_memberships existing
+          where existing.student_id = c.student_id
+       )
+    on conflict (membership_number) do nothing
     returning 1
   )
-  select count(*)::integer into v_ins from ins;
+  select
+    (select count(*)::integer from clean_items),
+    (select count(*)::integer from ins)
+  into v_total, v_ins;
 
-  return query select v_ins, coalesce(array_length(v_clean, 1), 0) - v_ins;
+  return query select v_ins, greatest(v_total - v_ins, 0);
 end $$;
 
 -- 6.3 Release a claimed number (e.g. someone signed up with a number that is
@@ -575,11 +627,11 @@ begin
    where membership_number = v_number;
 end $$;
 
-revoke all on function public.admin_add_memberships(text[], public.user_role) from public, anon;
+revoke all on function public.admin_add_membership_pairs(jsonb, public.user_role) from public, anon;
 revoke all on function public.admin_release_membership(text)                  from public, anon;
-grant execute on function public.admin_add_memberships(text[], public.user_role) to authenticated;
+grant execute on function public.admin_add_membership_pairs(jsonb, public.user_role) to authenticated;
 grant execute on function public.admin_release_membership(text)                  to authenticated;
-grant execute on function public.check_membership_number(text)                   to anon, authenticated;
+grant execute on function public.check_membership_number(text, text)             to anon, authenticated;
 
 
 -- ---------------------------------------------------------------------
@@ -751,12 +803,6 @@ create policy resource_files_admin_all on public.resource_files
 -- ---------------------------------------------------------------------
 -- 8. STORAGE BUCKETS + POLICIES
 -- ---------------------------------------------------------------------
---  site-media      PUBLIC   admin uploads: news, activities, panel, alumni,
---                           gallery, resource thumbnails (folders by type)
---  article-covers  PUBLIC   members upload into their own folder <user_id>/…
---  resource-files  PRIVATE  admin uploads; members read via signed URLs
--- Public buckets serve files by URL but there is NO anon SELECT policy, so
--- nobody can list a bucket's contents.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('site-media', 'site-media', true, 5 * 1024 * 1024,
