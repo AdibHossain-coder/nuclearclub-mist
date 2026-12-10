@@ -107,7 +107,7 @@ export default function Navbar() {
           <>
             <motion.div
               key="scrim"
-              className="fixed inset-x-0 bottom-0 top-16 bg-navy-950/40 lg:hidden"
+              className="fixed inset-x-0 bottom-0 top-16 z-40 bg-navy-950/40 lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -117,7 +117,7 @@ export default function Navbar() {
               key="panel"
               id="mobile-menu"
               aria-label="Mobile"
-              className="fixed bottom-0 right-0 top-16 w-[min(22rem,88vw)] overflow-y-auto border-l border-line bg-white p-4 shadow-lift lg:hidden"
+              className="fixed bottom-0 right-0 top-16 z-50 w-[min(22rem,88vw)] overflow-y-auto border-l border-line bg-white p-4 shadow-lift lg:hidden"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
