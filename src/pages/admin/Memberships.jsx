@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Download, Plus, Search, Trash2, Upload, WandSparkles } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { csvToText, downloadCsv, generateRange, parseNumbers } from '@/lib/memberships'
+import { csvPairsToText, downloadCsv, generateRange, parsePairs } from '@/lib/memberships'
 import { formatDate } from '@/lib/format'
 import { useQuery } from '@/hooks/useQuery'
 import AdminPage from '@/components/admin/AdminPage'
@@ -23,19 +23,19 @@ function AddNumbers({ onAdded }) {
   const [text, setText] = useState('')
   const [role, setRole] = useState('member')
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState(null) // { tone, message }
+  const [result, setResult] = useState(null)
   const [showRange, setShowRange] = useState(false)
   const [range, setRange] = useState({ prefix: `MNEC-${new Date().getFullYear()}-`, start: '1', end: '50', pad: '3' })
   const file = useRef(null)
 
-  const parsed = useMemo(() => parseNumbers(text), [text])
+  const parsed = useMemo(() => parsePairs(text), [text])
 
   async function onCsv(e) {
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f) return
     if (f.size > 1024 * 1024) return setResult({ tone: 'danger', message: 'That file is larger than 1 MB.' })
-    const imported = await csvToText(await f.text())
+    const imported = await csvPairsToText(await f.text())
     setText((t) => (t.trim() ? `${t.trim()}\n${imported}` : imported))
     setResult(null)
     return undefined
@@ -44,7 +44,8 @@ function AddNumbers({ onAdded }) {
   function fillRange() {
     const list = generateRange({ ...range, pad: Number(range.pad) })
     if (!list.length) return setResult({ tone: 'danger', message: 'Check the range: it needs a prefix and a start number that is not larger than the end.' })
-    setText((t) => (t.trim() ? `${t.trim()}\n${list.join('\n')}` : list.join('\n')))
+    const lines = list.map((num) => `${num}, `)
+    setText((t) => (t.trim() ? `${t.trim()}\n${lines.join('\n')}` : lines.join('\n')))
     setResult(null)
     setShowRange(false)
     return undefined
@@ -55,13 +56,16 @@ function AddNumbers({ onAdded }) {
     if (!parsed.valid.length) return
     setBusy(true)
     setResult(null)
-    const { data, error } = await supabase.rpc('admin_add_memberships', { p_numbers: parsed.valid, p_role: role })
+    const { data, error } = await supabase.rpc('admin_add_membership_pairs', {
+      p_entries: parsed.valid,
+      p_role: role,
+    })
     setBusy(false)
-    if (error) return setResult({ tone: 'danger', message: 'Could not add the numbers. Check your connection and try again.' })
+    if (error) return setResult({ tone: 'danger', message: 'Could not add the pairs. Check that each student ID is unique and try again.' })
     const row = Array.isArray(data) ? data[0] : data
     setResult({
       tone: 'ok',
-      message: `Added ${row.inserted} new number${row.inserted === 1 ? '' : 's'}${row.skipped ? `; ${row.skipped} already existed and were left unchanged` : ''}.`,
+      message: `Added ${row.inserted} new assignment${row.inserted === 1 ? '' : 's'}${row.skipped ? `; ${row.skipped} skipped (duplicate number or student ID)` : ''}.`,
     })
     setText('')
     onAdded()
@@ -70,19 +74,19 @@ function AddNumbers({ onAdded }) {
 
   return (
     <form onSubmit={submit} className="rounded-lg border border-line bg-white p-5 sm:p-6">
-      <h2 className="text-xl">Add membership numbers</h2>
+      <h2 className="text-xl">Assign membership numbers to student IDs</h2>
       <p className="mt-1 text-sm text-muted">
-        Enter the numbers you issued offline: one per line, or separated by commas. Upload a CSV, or generate a range.
+        Enter one assignment per line as <span className="font-mono">MEMBERSHIP_ID, STUDENT_ID</span>. A student can only register when their student ID matches the number assigned to it.
       </p>
 
       <div className="mt-4 grid gap-4">
-        <Field label="Numbers">
+        <Field label="Membership ID & Student ID pairs">
           {(p) => (
             <Textarea
               {...p}
               spellCheck={false}
               className="min-h-32 font-mono text-sm uppercase"
-              placeholder={'MNEC-2026-001\nMNEC-2026-002'}
+              placeholder={'MNEC-2026-001, 2218015\nMNEC-2026-002, 2218019'}
               value={text}
               onChange={(e) => { setText(e.target.value); setResult(null) }}
             />
@@ -91,23 +95,23 @@ function AddNumbers({ onAdded }) {
 
         {text.trim() && (
           <p className="text-sm" aria-live="polite">
-            <strong>{parsed.valid.length}</strong> number{parsed.valid.length === 1 ? '' : 's'} ready
-            {parsed.duplicates > 0 && <span className="text-muted"> · {parsed.duplicates} repeated in your list</span>}
+            <strong>{parsed.valid.length}</strong> pair{parsed.valid.length === 1 ? '' : 's'} ready
+            {parsed.duplicates > 0 && <span className="text-muted"> · {parsed.duplicates} duplicate in your list</span>}
             {parsed.invalid.length > 0 && (
-              <span className="text-danger-700"> · {parsed.invalid.length} not valid and ignored: <span className="font-mono">{parsed.invalid.slice(0, 5).join(', ')}{parsed.invalid.length > 5 ? '…' : ''}</span></span>
+              <span className="text-danger-700"> · {parsed.invalid.length} invalid line(s) ignored: <span className="font-mono">{parsed.invalid.slice(0, 3).join(' | ')}{parsed.invalid.length > 3 ? '…' : ''}</span></span>
             )}
           </p>
         )}
 
         {showRange && (
           <fieldset className="grid gap-3 rounded-md bg-navy-100/50 p-4 sm:grid-cols-4">
-            <legend className="px-1 text-sm font-medium">Generate a range</legend>
+            <legend className="px-1 text-sm font-medium">Generate number templates</legend>
             <Field label="Prefix" className="sm:col-span-2">{(p) => <Input {...p} className="font-mono" value={range.prefix} onChange={(e) => setRange({ ...range, prefix: e.target.value.toUpperCase() })} />}</Field>
             <Field label="From">{(p) => <Input {...p} inputMode="numeric" value={range.start} onChange={(e) => setRange({ ...range, start: e.target.value })} />}</Field>
             <Field label="To">{(p) => <Input {...p} inputMode="numeric" value={range.end} onChange={(e) => setRange({ ...range, end: e.target.value })} />}</Field>
             <div className="flex items-center gap-3 sm:col-span-4">
-              <Button size="sm" variant="outline" onClick={fillRange}>Add range to the list</Button>
-              <p className="text-sm text-muted">Up to 500 at a time, padded to {range.pad} digits, e.g. {range.prefix}{String(range.start || 1).padStart(Number(range.pad) || 0, '0')}</p>
+              <Button size="sm" variant="outline" onClick={fillRange}>Add templates to list</Button>
+              <p className="text-sm text-muted">Adds each number followed by a comma so you can paste the student ID after it.</p>
             </div>
           </fieldset>
         )}
@@ -134,7 +138,7 @@ function AddNumbers({ onAdded }) {
         <div>
           <Button type="submit" disabled={busy || parsed.valid.length === 0}>
             <Plus className="size-4" aria-hidden="true" />
-            {busy ? 'Adding…' : `Add ${parsed.valid.length || ''} number${parsed.valid.length === 1 ? '' : 's'}`.replace('  ', ' ')}
+            {busy ? 'Adding…' : `Add ${parsed.valid.length || ''} assignment${parsed.valid.length === 1 ? '' : 's'}`.replace('  ', ' ')}
           </Button>
         </div>
       </div>
@@ -146,21 +150,24 @@ export default function Memberships() {
   const [filter, setFilter] = useState('all')
   const [text, setText] = useState('')
   const [limit, setLimit] = useState(SHOW)
-  const [target, setTarget] = useState(null) // { kind: 'release' | 'remove', row }
+  const [target, setTarget] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
 
   const query = useQuery(() =>
     supabase
       .from('valid_memberships')
-      .select('membership_number,is_claimed,assigned_role,claimed_at,created_at,profiles(full_name,batch,email)')
+      .select('membership_number,student_id,is_claimed,assigned_role,claimed_at,created_at,profiles(full_name,batch,email)')
       .order('created_at', { ascending: false })
       .order('membership_number')
       .limit(2000),
   )
 
   const rows = useMemo(() => query.data ?? [], [query.data])
-  const counts = useMemo(() => ({ all: rows.length, free: rows.filter((r) => !r.is_claimed).length, claimed: rows.filter((r) => r.is_claimed).length }), [rows])
+  const counts = useMemo(
+    () => ({ all: rows.length, free: rows.filter((r) => !r.is_claimed).length, claimed: rows.filter((r) => r.is_claimed).length }),
+    [rows],
+  )
   const filtered = useMemo(() => {
     const needle = text.trim().toLowerCase()
     return rows.filter((r) => {
@@ -168,7 +175,7 @@ export default function Memberships() {
       if (filter === 'claimed' && !r.is_claimed) return false
       if (!needle) return true
       const m = memberOf(r)
-      return [r.membership_number, m?.full_name, m?.email].some((v) => v?.toLowerCase().includes(needle))
+      return [r.membership_number, r.student_id, m?.full_name, m?.email].some((v) => v?.toLowerCase().includes(needle))
     })
   }, [rows, filter, text])
 
@@ -189,13 +196,21 @@ export default function Memberships() {
   const exportCsv = () =>
     downloadCsv('mnec-membership-numbers.csv', rows.map((r) => {
       const m = memberOf(r)
-      return { membership_number: r.membership_number, role: r.assigned_role, status: r.is_claimed ? 'claimed' : 'available', member: m?.full_name ?? '', batch: m?.batch ?? '', claimed_at: r.claimed_at ?? '' }
+      return {
+        membership_number: r.membership_number,
+        student_id: r.student_id ?? '',
+        role: r.assigned_role,
+        status: r.is_claimed ? 'claimed' : 'available',
+        member: m?.full_name ?? '',
+        batch: m?.batch ?? '',
+        claimed_at: r.claimed_at ?? '',
+      }
     }))
 
   return (
     <AdminPage
       title="Membership numbers"
-      description="Numbers you issue offline. A person can only register with a number that exists here and has not been claimed."
+      description="Pre-assigned membership numbers and student IDs. A person can only register when their student ID matches the number assigned to it."
       actions={rows.length > 0 && <Button variant="outline" onClick={exportCsv}><Download className="size-4" aria-hidden="true" />Export CSV</Button>}
     >
       <AddNumbers onAdded={query.refetch} />
@@ -205,7 +220,7 @@ export default function Memberships() {
         <QueryBoundary
           query={query}
           skeleton={<Skeleton className="h-64" />}
-          empty={<EmptyState title="No membership numbers yet">Add the numbers you have issued above, and members will be able to register.</EmptyState>}
+          empty={<EmptyState title="No membership numbers yet">Add membership number and student ID pairs above so approved students can register.</EmptyState>}
         >
           {() => (
             <>
@@ -222,7 +237,7 @@ export default function Memberships() {
                 />
                 <div className="relative w-full max-w-xs">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-                  <Input type="search" aria-label="Search numbers or members" placeholder="Search number, name or email" className="pl-10" value={text} onChange={(e) => { setText(e.target.value); setLimit(SHOW) }} />
+                  <Input type="search" aria-label="Search numbers, student IDs or members" placeholder="Search number, student ID, name" className="pl-10" value={text} onChange={(e) => { setText(e.target.value); setLimit(SHOW) }} />
                 </div>
               </div>
 
@@ -231,13 +246,24 @@ export default function Memberships() {
               ) : (
                 <div className="mt-5">
                   <Table caption="Membership numbers">
-                    <thead><tr><Th>Number</Th><Th>Role</Th><Th>Status</Th><Th>Member</Th><Th>Claimed</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+                    <thead>
+                      <tr>
+                        <Th>Number</Th>
+                        <Th>Student ID</Th>
+                        <Th>Role</Th>
+                        <Th>Status</Th>
+                        <Th>Member</Th>
+                        <Th>Claimed</Th>
+                        <Th><span className="sr-only">Actions</span></Th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {filtered.slice(0, limit).map((r) => {
                         const m = memberOf(r)
                         return (
                           <tr key={r.membership_number}>
                             <Td className="font-mono">{r.membership_number}</Td>
+                            <Td className="font-mono">{r.student_id || '—'}</Td>
                             <Td>{r.assigned_role === 'admin' ? <Badge tone="dark">Admin</Badge> : <span className="text-muted">Member</span>}</Td>
                             <Td>{r.is_claimed ? <Badge tone="ok">Claimed</Badge> : <Badge tone="neutral">Available</Badge>}</Td>
                             <Td>{m ? <><span className="font-medium">{m.full_name}</span><span className="block text-muted">Batch {m.batch} · {m.email}</span></> : <span className="text-muted">—</span>}</Td>
