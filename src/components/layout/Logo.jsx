@@ -9,7 +9,26 @@ export function LogoMark({ className = 'size-9' }) {
   )
 }
 
-export default function Logo({ onDark = false, collapseSubtitle = false }) {
+export default function Logo({ onDark = false, collapseSubtitle = false, emblem = false }) {
+  // Navbar variant: the club emblem with the full club name beside it (no "MNEC" wordmark).
+  if (emblem) {
+    return (
+      <span className="flex items-center gap-3">
+        <img
+          src="/images/mnec-logo.webp"
+          alt=""
+          width="640"
+          height="640"
+          className="size-10 shrink-0 object-contain sm:size-11"
+        />
+        <span className="text-[0.95rem] font-bold leading-tight tracking-tight sm:text-base">
+          <span className="block xl:inline">MIST Nuclear </span>
+          <span className="block xl:inline">Engineering Club</span>
+        </span>
+      </span>
+    )
+  }
+
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark className={`size-9 ${onDark ? 'text-navy-700' : 'text-navy-900'}`} />

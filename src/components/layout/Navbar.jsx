@@ -49,7 +49,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/80">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
         <Link to="/" aria-label="MNEC home" className="shrink-0 text-navy-900">
-          <Logo collapseSubtitle />
+          <Logo emblem />
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">

@@ -15,7 +15,7 @@ export default function Footer() {
     <footer className="on-dark mt-24 bg-navy-950 text-navy-100">
       <Container className="grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <Link to="/" aria-label="MNEC home" className="text-white"><Logo onDark /></Link>
+          <Link to="/" aria-label="MNEC home" className="text-white"><Logo emblem onDark /></Link>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-navy-300">
             The student-led academic and professional society of the {club.department} at {club.host}.
           </p>
