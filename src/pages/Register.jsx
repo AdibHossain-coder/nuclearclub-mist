@@ -51,9 +51,13 @@ export default function Register() {
     setBusy(false)
 
     if (error) {
-      // A rejected number belongs under that field, everything else is a form-level problem.
-      if (/membership number/i.test(error)) setErrors({ membershipNumber: error })
-      else setFormError(error)
+      if (/student id|not assigned to your student/i.test(error)) {
+        setErrors({ studentId: 'This membership number does not match your student ID.' })
+      } else if (/membership number/i.test(error)) {
+        setErrors({ membershipNumber: error })
+      } else {
+        setFormError(error)
+      }
       setResetKey((k) => k + 1)
       return
     }
