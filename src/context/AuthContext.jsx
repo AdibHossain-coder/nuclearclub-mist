@@ -13,7 +13,7 @@ function friendlyAuthError(error) {
   if (/already registered|already been registered/i.test(msg)) return 'An account with this email already exists. Try logging in.'
   if (/password should be at least/i.test(msg)) return msg
   if (/database error saving new user/i.test(msg)) {
-    return 'Registration was rejected. Check that your membership number is correct and has not been used.'
+    return 'Registration was rejected. Check that your membership number matches your student ID and has not been used.'
   }
   if (/captcha/i.test(msg)) return 'Please complete the security check and try again.'
   if (/same password|different from the old/i.test(msg)) return 'Choose a password you have not used before.'
@@ -92,18 +92,22 @@ export function AuthProvider({ children }) {
   }, [])
 
   /**
-   * Register with an offline membership number.
+   * Register with an offline membership number assigned to the student ID.
    * 1) Pre-check for a friendly error  2) sign up; the database trigger is the real gate.
    * Resolves to { error, needsConfirmation }.
    */
   const signUp = useCallback(async ({ fullName, email, password, studentId, batch, membershipNumber, captchaToken }) => {
     const number = membershipNumber.trim().toUpperCase()
+    const cleanStudentId = studentId.trim()
 
-    const { data: available, error: checkError } = await supabase.rpc('check_membership_number', { p_number: number })
+    const { data: available, error: checkError } = await supabase.rpc('check_membership_number', {
+      p_number: number,
+      p_student_id: cleanStudentId.toUpperCase(),
+    })
     if (checkError) return { error: friendlyAuthError(checkError), needsConfirmation: false }
     if (!available) {
       return {
-        error: 'That membership number is not valid or has already been used. Check the number on your MNEC membership slip.',
+        error: 'That membership number is invalid, already claimed, or does not match your student ID.',
         needsConfirmation: false,
       }
     }
@@ -116,7 +120,7 @@ export function AuthProvider({ children }) {
         captchaToken,
         data: {
           full_name: fullName.trim(),
-          student_id: studentId.trim(),
+          student_id: cleanStudentId,
           batch: batch.trim(),
           membership_number: number,
         },
