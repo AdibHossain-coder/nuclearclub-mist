@@ -2,14 +2,23 @@ import { Link } from 'react-router-dom'
 import { club } from '@/lib/club'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
-import HeroLattice from './HeroLattice'
 
 export default function Hero() {
   return (
     <section className="on-dark relative isolate overflow-hidden bg-navy-950 text-white">
-      <HeroLattice
-        className="absolute inset-y-0 right-0 -z-10 h-full w-full opacity-40 md:w-[68%] md:opacity-100 [mask-image:linear-gradient(to_left,#000_30%,transparent_96%)]"
+      <img
+        src="/images/hero-plant.webp"
+        alt=""
+        width="1472"
+        height="832"
+        fetchpriority="high"
+        decoding="async"
+        aria-hidden="true"
+        className="absolute inset-0 -z-20 h-full w-full object-cover object-[72%_center]"
       />
+      {/* Overlays keep the headline readable: even tint on mobile, left-to-right fade on larger screens. */}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-navy-950/60 md:bg-gradient-to-r md:from-navy-950/90 md:via-navy-950/55 md:to-navy-950/10" />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-24 bg-gradient-to-t from-navy-950/80 to-transparent" />
       <Container className="py-20 sm:py-28 lg:py-36">
         <h1 className="max-w-3xl text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
           {club.motto}
