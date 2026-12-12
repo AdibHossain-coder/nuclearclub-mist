@@ -73,18 +73,7 @@ values
 on conflict (slug) do nothing;
 
 -- =====================================================================
--- OPTIONAL: bootstrap the first admin  (read README → "Create the first admin")
---
--- 1) Pick your OWN secret value — do not use the example below as is.
--- 2) Run this single statement, then register on the site with it.
---    The number is single-use and becomes claimed after your signup.
---
--- insert into public.valid_memberships (membership_number, assigned_role, note)
--- values ('MNEC-ADMIN-REPLACE-WITH-A-LONG-RANDOM-CODE', 'admin', 'first admin');
---
--- OPTIONAL: test member numbers for local development. Delete before launch.
---
--- insert into public.valid_memberships (membership_number, note) values
---   ('MNEC-2026-001', 'TEST — delete before launch'),
---   ('MNEC-2026-002', 'TEST — delete before launch');
+-- The super admin is NOT created here. Create the account in Supabase
+-- (Authentication → Users → Add user), then promote it with the SQL in
+-- README.md → "Create the super admin".
 -- =====================================================================

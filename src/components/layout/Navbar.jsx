@@ -142,7 +142,7 @@ export default function Navbar() {
                 ) : (
                   <>
                     <Button to="/login" className="w-full"><LogIn className="size-4" />Member login</Button>
-                    <Button to="/register" variant="outline" className="w-full">Register with a membership number</Button>
+                    <Button to="/register" variant="outline" className="w-full">Apply for membership</Button>
                   </>
                 )}
               </div>

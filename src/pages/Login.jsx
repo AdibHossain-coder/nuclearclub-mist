@@ -10,7 +10,7 @@ import { Field, Input, PasswordInput } from '@/components/ui/Input'
 const safePath = (p) => (typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') ? p : '/dashboard')
 
 export default function Login() {
-  const { signIn, isLoggedIn, loading } = useAuth()
+  const { signIn, isLoggedIn, loading, accessNotice, clearAccessNotice } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const from = safePath(location.state?.from)
@@ -27,6 +27,7 @@ export default function Login() {
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
+    clearAccessNotice()
     setBusy(true)
     const { error: err } = await signIn(email, password, token)
     setBusy(false)
@@ -41,16 +42,17 @@ export default function Login() {
   return (
     <AuthCard
       title="Member login"
-      intro="Log in with the email and password you registered with."
+      intro="Log in with the email and password you applied with. You can log in once an admin has approved your membership."
       footer={
         <p>
-          Not registered yet?{' '}
-          <Link to="/register" className="font-medium text-glow-700 underline underline-offset-4">Register with your membership number</Link>
+          Not a member yet?{' '}
+          <Link to="/register" className="font-medium text-glow-700 underline underline-offset-4">Apply for membership</Link>
         </p>
       }
     >
       <title>Member login — MNEC</title>
       <form onSubmit={onSubmit} className="grid gap-5" noValidate>
+        <FormAlert tone="info">{accessNotice}</FormAlert>
         <FormAlert>{error}</FormAlert>
         <Field label="Email">
           {(p) => <Input {...p} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}

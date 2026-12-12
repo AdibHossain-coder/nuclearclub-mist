@@ -4,9 +4,10 @@ import Container from '@/components/ui/Container'
 import Reveal from '@/components/ui/Reveal'
 
 const steps = [
-  'Register offline with the club and receive your official MNEC membership number.',
-  'Create your account here with your name, student ID, batch and that number.',
-  'Confirm your email, log in, and unlock members-only resources and article writing.',
+  'Apply with your name, student ID, department, batch, photo and email.',
+  'Confirm your email address using the link we send you.',
+  'A club admin checks your details and approves your membership.',
+  'Log in to read members-only resources and write articles.',
 ]
 
 export default function JoinCta() {
@@ -26,7 +27,7 @@ export default function JoinCta() {
         </Reveal>
 
         <Reveal delay={0.08}>
-          <h3 className="text-xl">Have a membership number?</h3>
+          <h3 className="text-xl">How to become a member</h3>
           <ol className="mt-4 space-y-3">
             {steps.map((s, i) => (
               <li key={s} className="grid grid-cols-[2rem_1fr] gap-x-3 text-muted">
@@ -36,7 +37,7 @@ export default function JoinCta() {
             ))}
           </ol>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Button to="/register">Register with your number</Button>
+            <Button to="/register">Apply for membership</Button>
             <Button to="/login" variant="outline">Member login</Button>
           </div>
         </Reveal>

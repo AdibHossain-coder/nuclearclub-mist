@@ -23,7 +23,7 @@ function ReviewPanel({ id, onChanged, onClose }) {
     if (error || !article) return { data: null, error }
     const { data: author } = await supabase
       .from('profiles')
-      .select('full_name,email,student_id,batch,membership_number')
+      .select('full_name,email,student_id,batch,department')
       .eq('id', article.author_id)
       .maybeSingle()
     return { data: { ...article, author }, error: null }
@@ -120,7 +120,7 @@ function ReviewPanel({ id, onChanged, onClose }) {
             <p><span className="text-muted">Author: </span><strong>{a.author_name}</strong></p>
             <p><span className="text-muted">Batch: </span>{a.author?.batch ?? '—'} · <span className="text-muted">Student ID: </span>{a.author?.student_id ?? '—'}</p>
             <p><span className="text-muted">Email: </span>{a.author?.email ?? '—'}</p>
-            <p><span className="text-muted">Membership: </span><span className="font-mono">{a.author?.membership_number ?? '—'}</span></p>
+            <p><span className="text-muted">Department: </span>{a.author?.department ?? '—'}</p>
             <p><span className="text-muted">Submitted: </span>{formatDate(a.created_at)} · {readingMinutes(a.body_md)} min read</p>
             <p className="flex items-center gap-2"><span className="text-muted">Status: </span><StatusBadge status={a.status} /></p>
             {a.status === 'rejected' && a.admin_feedback && (

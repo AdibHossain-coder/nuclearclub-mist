@@ -1,22 +1,33 @@
 -- =====================================================================
 -- MIST Nuclear Engineering Club (MNEC) — Supabase schema
--- Target: Supabase (PostgreSQL 15+), run once in Dashboard → SQL Editor.
--- Safe to re-run on a dedicated MNEC project (it drops and recreates
--- policies and triggers; it never drops tables or data).
+-- Target: Supabase (PostgreSQL 15+), run in Dashboard → SQL Editor.
+-- For a FRESH start, run supabase/reset.sql first, then this file.
+-- Safe to re-run on top of itself (it drops and recreates policies and
+-- triggers; it never drops tables or data).
 --
--- Roles
---   public  = a visitor with no session (auth.uid() is null). A profile
---             can also be set to 'public' by an admin to suspend member
---             privileges without deleting the account.
---   member  = registered with a valid offline membership number
---   admin   = member with admin rights (see README → "Create the first admin")
+-- How people get in
+--   visitor      = no login. Reads public content only.
+--   member       = registered through the website AND approved by an admin.
+--   admin        = approved account with role 'admin'. Manages members and content.
+--   super admin  = an admin with is_super_admin = true. Created in Supabase
+--                  (see README). Only super admins add or remove other admins,
+--                  and nobody can remove a super admin's access through the app.
+--
+-- Registration → status 'pending'. Until an admin sets it to 'approved' the
+-- person cannot log in (their auth account is banned) and has no privileges.
 -- =====================================================================
 
 
 -- ---------------------------------------------------------------------
 -- 0. ENUMS
 -- ---------------------------------------------------------------------
-do $$ begin create type public.user_role as enum ('public', 'member', 'admin');
+do $$ begin create type public.user_role as enum ('member', 'admin');
+exception when duplicate_object then null; end $$;
+
+do $$ begin create type public.membership_status as enum ('pending', 'approved', 'rejected', 'suspended');
+exception when duplicate_object then null; end $$;
+
+do $$ begin create type public.change_status as enum ('pending', 'approved', 'rejected');
 exception when duplicate_object then null; end $$;
 
 do $$ begin create type public.article_status as enum ('pending', 'approved', 'rejected');
@@ -33,56 +44,54 @@ exception when duplicate_object then null; end $$;
 -- 1. TABLES
 -- ---------------------------------------------------------------------
 
--- 1.1 Offline membership numbers issued by the club
-create table if not exists public.valid_memberships (
-  membership_number text primary key,
-  student_id        text,
-  is_claimed        boolean not null default false,
-  assigned_role     public.user_role not null default 'member',
-  claimed_by        uuid references auth.users (id) on delete set null,
-  claimed_at        timestamptz,
-  note              text,
-  created_at        timestamptz not null default now(),
-  constraint membership_number_normalised
-    check (membership_number <> '' and membership_number = upper(btrim(membership_number))),
-  constraint valid_membership_student_id_normalised
-    check (student_id is null or (btrim(student_id) <> '' and student_id = upper(btrim(student_id)))),
-  constraint membership_assigned_role_valid
-    check (assigned_role in ('member', 'admin')),
-  constraint membership_claim_consistent
-    check (is_claimed or claimed_by is null)
-);
-
-alter table public.valid_memberships
-  add column if not exists student_id text;
-
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint where conname = 'valid_membership_student_id_normalised'
-  ) then
-    alter table public.valid_memberships
-      add constraint valid_membership_student_id_normalised
-      check (student_id is null or (btrim(student_id) <> '' and student_id = upper(btrim(student_id))));
-  end if;
-end $$;
-
-create unique index if not exists idx_valid_memberships_student_id_unique
-  on public.valid_memberships (student_id)
-  where student_id is not null;
-
--- 1.2 One profile per signed-up user (created only by the signup trigger)
+-- 1.1 One profile per account (created only by the signup trigger).
+--     Members change name / student ID / department / batch only through an
+--     admin-approved request (1.2); about + photo they can change freely.
 create table if not exists public.profiles (
-  id                uuid primary key references auth.users (id) on delete cascade,
-  full_name         text not null check (char_length(btrim(full_name)) between 2 and 120),
-  email             text not null,
-  student_id        text not null check (char_length(btrim(student_id)) between 1 and 40),
-  batch             text not null check (char_length(btrim(batch)) between 1 and 40),
-  membership_number text not null unique
-                      references public.valid_memberships (membership_number) on update cascade,
-  role              public.user_role not null default 'member',
-  created_at        timestamptz not null default now(),
-  updated_at        timestamptz not null default now()
+  id             uuid primary key references auth.users (id) on delete cascade,
+  full_name      text not null check (char_length(btrim(full_name)) between 2 and 120),
+  email          text not null,
+  student_id     text not null check (char_length(btrim(student_id)) between 1 and 40),
+  department     text not null check (char_length(btrim(department)) between 1 and 120),
+  batch          text not null check (char_length(btrim(batch)) between 1 and 40),
+  photo_path     text,                                   -- object in the private 'member-photos' bucket
+  about          text check (about is null or char_length(about) <= 1000),
+  role           public.user_role not null default 'member',
+  is_super_admin boolean not null default false,
+  status         public.membership_status not null default 'pending',
+  review_note    text,
+  reviewed_by    uuid references public.profiles (id) on delete set null,
+  reviewed_at    timestamptz,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  constraint super_admin_is_approved_admin
+    check (not is_super_admin or (role = 'admin' and status = 'approved'))
+);
+create unique index if not exists profiles_student_id_key on public.profiles (lower(student_id));
+create index if not exists idx_profiles_status on public.profiles (status, created_at desc);
+
+-- 1.2 Requests by approved members to change their name / student ID / department / batch
+create table if not exists public.profile_change_requests (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  changes     jsonb not null,                            -- {"full_name": "new value", …} changed fields only
+  previous    jsonb not null,                            -- the values being replaced, for the reviewer
+  status      public.change_status not null default 'pending',
+  review_note text,
+  reviewed_by uuid references public.profiles (id) on delete set null,
+  reviewed_at timestamptz,
+  created_at  timestamptz not null default now()
+);
+create unique index if not exists one_pending_change_per_user
+  on public.profile_change_requests (user_id) where status = 'pending';
+create index if not exists idx_change_requests_status on public.profile_change_requests (status, created_at desc);
+
+-- 1.2b Emails the super admin has invited as admins. Whoever registers with one
+--      of these emails becomes an approved admin straight away.
+create table if not exists public.admin_invites (
+  email      text primary key check (email = lower(btrim(email))),
+  invited_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
 );
 
 -- 1.3 Official club news & announcements (admin-written)
@@ -282,12 +291,13 @@ create index if not exists idx_panel_order               on public.panel_members
 -- ---------------------------------------------------------------------
 
 -- SECURITY DEFINER so they can read profiles without triggering RLS recursion.
+-- Only APPROVED accounts count: a pending / rejected / suspended person has no privileges.
 create or replace function public.is_admin()
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select coalesce(
-    (select p.role = 'admin' from public.profiles p where p.id = (select auth.uid())),
+    (select p.role = 'admin' and p.status = 'approved' from public.profiles p where p.id = (select auth.uid())),
     false);
 $$;
 
@@ -296,7 +306,17 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$
   select coalesce(
-    (select p.role in ('member', 'admin') from public.profiles p where p.id = (select auth.uid())),
+    (select p.status = 'approved' from public.profiles p where p.id = (select auth.uid())),
+    false);
+$$;
+
+create or replace function public.is_super_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(
+    (select p.is_super_admin and p.role = 'admin' and p.status = 'approved'
+       from public.profiles p where p.id = (select auth.uid())),
     false);
 $$;
 
@@ -307,8 +327,8 @@ as $$
   select trim(both '-' from regexp_replace(lower(coalesce(txt, '')), '[^a-z0-9]+', '-', 'g'));
 $$;
 
-grant execute on function public.is_admin(), public.is_member(), public.slugify(text)
-  to anon, authenticated;
+grant execute on function public.is_admin(), public.is_member(), public.is_super_admin(),
+  public.slugify(text) to anon, authenticated;
 
 
 -- ---------------------------------------------------------------------
@@ -336,50 +356,124 @@ begin
   return new;
 end $$;
 
--- 4.1 Membership verification at signup ---------------------------------
--- Runs inside the same transaction as the auth.users insert. If the number
--- is unknown, already claimed, or assigned to a different student_id, the
--- exception rolls back the signup.
+-- 4.1 New account → profile ---------------------------------------------
+-- Runs in the same transaction as the auth.users insert. Everyone who registers
+-- starts as 'pending' (an admin must approve them) unless their email was
+-- invited as an admin by the super admin.
+-- Accounts created without the registration form (e.g. from the Supabase
+-- dashboard, like the first super admin) get a placeholder profile.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_number     text := upper(btrim(coalesce(new.raw_user_meta_data ->> 'membership_number', '')));
-  v_full_name  text := btrim(coalesce(new.raw_user_meta_data ->> 'full_name', ''));
-  v_student_id text := btrim(coalesce(new.raw_user_meta_data ->> 'student_id', ''));
-  v_batch      text := btrim(coalesce(new.raw_user_meta_data ->> 'batch', ''));
-  v_row        public.valid_memberships%rowtype;
+  m        jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_email  text  := lower(btrim(coalesce(new.email, '')));
+  v_name   text  := btrim(coalesce(m ->> 'full_name', ''));
+  v_sid    text  := btrim(coalesce(m ->> 'student_id', ''));
+  v_dept   text  := btrim(coalesce(m ->> 'department', ''));
+  v_batch  text  := btrim(coalesce(m ->> 'batch', ''));
+  v_photo  text  := btrim(coalesce(m ->> 'photo_path', ''));
+  v_role   public.user_role := 'member';
+  v_status public.membership_status := 'pending';
 begin
-  if v_number = '' or v_full_name = '' or v_student_id = '' or v_batch = '' then
-    raise exception 'MISSING_FIELDS: full name, student ID, batch and membership number are required.'
-      using errcode = 'P0001';
+  if exists (select 1 from public.admin_invites where email = v_email) then
+    v_role := 'admin';
+    v_status := 'approved';
+    delete from public.admin_invites where email = v_email;
   end if;
 
-  select * into v_row from public.valid_memberships
-   where membership_number = v_number
-   for update;                                   -- serialises concurrent claims
-
-  if not found then
-    raise exception 'INVALID_MEMBERSHIP_NUMBER: this membership number does not exist.'
-      using errcode = 'P0001';
-  end if;
-  if v_row.is_claimed then
-    raise exception 'MEMBERSHIP_ALREADY_CLAIMED: this membership number is already registered.'
-      using errcode = 'P0001';
-  end if;
-  if v_row.student_id is not null and upper(v_student_id) <> v_row.student_id then
-    raise exception 'STUDENT_ID_MISMATCH: this membership number is not assigned to your student ID.'
-      using errcode = 'P0001';
+  if v_name = '' and v_sid = '' and v_dept = '' and v_batch = '' and v_photo = '' then
+    -- no registration form: placeholder profile, completed later by an admin
+    v_name  := case when char_length(split_part(v_email, '@', 1)) >= 2 then split_part(v_email, '@', 1) else 'New user' end;
+    v_sid   := 'NO-ID-' || substr(new.id::text, 1, 8);
+    v_dept  := 'Not provided';
+    v_batch := 'Not provided';
+  else
+    if v_name = '' or v_sid = '' or v_dept = '' or v_batch = '' or v_photo = '' then
+      raise exception 'MISSING_FIELDS: name, student ID, department, batch and photo are required.'
+        using errcode = 'P0001';
+    end if;
   end if;
 
-  insert into public.profiles (id, full_name, email, student_id, batch, membership_number, role)
-  values (new.id, v_full_name, new.email, v_student_id, v_batch, v_number, v_row.assigned_role);
+  -- the photo must be one the registration page uploaded to member-photos/requests/
+  if v_photo <> '' and v_photo !~ '^requests/[0-9a-f-]{36}\.(jpg|png|webp)$' then
+    raise exception 'INVALID_PHOTO: unexpected photo path.' using errcode = 'P0001';
+  end if;
 
-  update public.valid_memberships
-     set is_claimed = true, claimed_by = new.id, claimed_at = now()
-   where membership_number = v_number;
+  insert into public.profiles (id, full_name, email, student_id, department, batch, photo_path, role, status)
+  values (new.id, v_name, new.email, v_sid, v_dept, v_batch, nullif(v_photo, ''), v_role, v_status);
 
+  return new;
+end $$;
+
+-- 4.1b Only approved accounts may log in: keep Supabase Auth's ban in step with status.
+create or replace function public.sync_auth_ban()
+returns trigger
+language plpgsql security definer set search_path = public, auth
+as $$
+begin
+  update auth.users
+     set banned_until = case when new.status = 'approved' then null else now() + interval '100 years' end
+   where id = new.id;
+  return null;
+end $$;
+
+-- 4.1c Who may change what on a profile (applies to every request that comes
+--      through the API; the SQL editor / service role are unrestricted).
+--        member  : about + photo only
+--        admin   : everything except admin access and their own status
+--        super   : may change admin access; their own account can never be altered by others
+create or replace function public.profiles_guard()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_uid   uuid := (select auth.uid());
+  v_admin boolean;
+  v_super boolean;
+begin
+  if v_uid is null then return new; end if;
+
+  v_admin := public.is_admin();
+  v_super := public.is_super_admin();
+
+  if new.id <> old.id or new.email is distinct from old.email or new.created_at is distinct from old.created_at then
+    raise exception 'That field cannot be changed.' using errcode = '42501';
+  end if;
+  if new.is_super_admin is distinct from old.is_super_admin then
+    raise exception 'The super admin flag can only be changed directly in the database.' using errcode = '42501';
+  end if;
+  if old.is_super_admin and v_uid <> old.id then
+    raise exception 'The super admin account cannot be modified.' using errcode = '42501';
+  end if;
+  if old.is_super_admin and (new.role is distinct from old.role or new.status is distinct from old.status) then
+    raise exception 'The super admin''s access cannot be removed.' using errcode = '42501';
+  end if;
+
+  if new.role is distinct from old.role then
+    if not v_super then raise exception 'Only the super admin can change admin access.' using errcode = '42501'; end if;
+    if old.id = v_uid then raise exception 'You cannot change your own access.' using errcode = '42501'; end if;
+  end if;
+
+  if new.status is distinct from old.status then
+    if not v_admin then raise exception 'Only admins can change membership status.' using errcode = '42501'; end if;
+    if old.id = v_uid then raise exception 'You cannot change your own status.' using errcode = '42501'; end if;
+    new.reviewed_by := v_uid;
+    new.reviewed_at := now();
+  end if;
+
+  if not v_admin then
+    if new.full_name is distinct from old.full_name
+       or new.student_id is distinct from old.student_id
+       or new.department is distinct from old.department
+       or new.batch is distinct from old.batch
+       or new.review_note is distinct from old.review_note
+       or new.reviewed_by is distinct from old.reviewed_by
+       or new.reviewed_at is distinct from old.reviewed_at then
+      raise exception 'Changes to your name, student ID, department or batch need admin approval.' using errcode = '42501';
+    end if;
+  end if;
   return new;
 end $$;
 
@@ -472,6 +566,8 @@ end $$;
 
 -- Trigger functions must not be callable through the API.
 revoke all on function public.handle_new_user()        from public, anon, authenticated;
+revoke all on function public.sync_auth_ban()          from public, anon, authenticated;
+revoke all on function public.profiles_guard()         from public, anon, authenticated;
 revoke all on function public.articles_before_write()  from public, anon, authenticated;
 revoke all on function public.comments_before_write()  from public, anon, authenticated;
 revoke all on function public.set_updated_at()         from public, anon, authenticated;
@@ -485,6 +581,16 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+drop trigger if exists trg_profiles_guard on public.profiles;
+create trigger trg_profiles_guard
+  before update on public.profiles
+  for each row execute function public.profiles_guard();
+
+drop trigger if exists trg_profiles_sync_ban on public.profiles;
+create trigger trg_profiles_sync_ban
+  after insert or update of status on public.profiles
+  for each row execute function public.sync_auth_ban();
 
 drop trigger if exists trg_articles_before_write on public.articles;
 create trigger trg_articles_before_write
@@ -517,121 +623,200 @@ end $$;
 
 
 -- ---------------------------------------------------------------------
--- 6. ADMIN / PUBLIC RPCs
+-- 6. RPCs (all check the caller's role themselves)
 -- ---------------------------------------------------------------------
 
--- 6.1 Friendly pre-check on the Register page (the trigger remains the
---     real gate). Returns only true/false.
-drop function if exists public.check_membership_number(text);
-
-create or replace function public.check_membership_number(
-  p_number text,
-  p_student_id text default null
-)
-returns boolean
-language sql stable security definer set search_path = public
-as $$
-  select exists (
-    select 1
-      from public.valid_memberships
-     where membership_number = upper(btrim(p_number))
-       and not is_claimed
-       and (
-         student_id is null
-         or student_id = upper(btrim(coalesce(p_student_id, '')))
-       )
-  );
-$$;
-
--- 6.2 Bulk-add membership_number + student_id pairs. Duplicates are skipped.
-create or replace function public.admin_add_membership_pairs(
-  p_entries jsonb,
-  p_role    public.user_role default 'member')
-returns table (inserted integer, skipped integer)
+-- 6.1 A member asks to change name / student ID / department / batch.
+--     p_changes = {"full_name": "…", "batch": "…"}  (only fields they want to change)
+--     A newer request replaces an older pending one.
+create or replace function public.request_profile_change(p_changes jsonb)
+returns uuid
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_ins   integer := 0;
-  v_total integer := 0;
+  v_uid  uuid := (select auth.uid());
+  p      public.profiles%rowtype;
+  r      record;
+  v_new  jsonb := '{}'::jsonb;
+  v_prev jsonb := '{}'::jsonb;
+  v_val  text;
+  v_id   uuid;
 begin
-  if not public.is_admin() then
-    raise exception 'Admins only.' using errcode = '42501';
+  if not public.is_member() then
+    raise exception 'Only approved members can do this.' using errcode = '42501';
   end if;
-  if p_role not in ('member', 'admin') then
-    raise exception 'Role must be member or admin.' using errcode = 'P0001';
+  select * into p from public.profiles where id = v_uid;
+  if p.role = 'admin' then
+    raise exception 'Admins edit their own details directly.' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(p_changes) is distinct from 'object' then
+    raise exception 'You have not changed anything.' using errcode = 'P0001';
   end if;
 
-  with raw_items as (
-    select
-      upper(btrim(coalesce(elem ->> 'membership_number', ''))) as membership_number,
-      nullif(upper(btrim(coalesce(elem ->> 'student_id', ''))), '') as student_id
-    from jsonb_array_elements(coalesce(p_entries, '[]'::jsonb)) as elem
-  ),
-  clean_items as (
-    select distinct on (membership_number)
-      membership_number,
-      student_id
-    from raw_items
-    where membership_number <> ''
-  ),
-  ins as (
-    insert into public.valid_memberships (membership_number, student_id, assigned_role)
-    select c.membership_number, c.student_id, p_role
-    from clean_items c
-    where c.student_id is null
-       or not exists (
-         select 1 from public.valid_memberships existing
-          where existing.student_id = c.student_id
-       )
-    on conflict (membership_number) do nothing
-    returning 1
-  )
-  select
-    (select count(*)::integer from clean_items),
-    (select count(*)::integer from ins)
-  into v_total, v_ins;
+  for r in select key, value from jsonb_each_text(p_changes) loop
+    if r.key not in ('full_name', 'student_id', 'department', 'batch') then
+      raise exception 'You cannot request a change to %.', r.key using errcode = 'P0001';
+    end if;
+    v_val := btrim(r.value);
+    if v_val = '' or char_length(v_val) > (case when r.key in ('full_name', 'department') then 120 else 40 end)
+       or (r.key = 'full_name' and char_length(v_val) < 2) then
+      raise exception 'Check the new value for %.', r.key using errcode = 'P0001';
+    end if;
+    if v_val is distinct from (to_jsonb(p) ->> r.key) then
+      v_new  := v_new  || jsonb_build_object(r.key, v_val);
+      v_prev := v_prev || jsonb_build_object(r.key, to_jsonb(p) ->> r.key);
+    end if;
+  end loop;
 
-  return query select v_ins, greatest(v_total - v_ins, 0);
+  if v_new = '{}'::jsonb then
+    raise exception 'You have not changed anything.' using errcode = 'P0001';
+  end if;
+  if v_new ? 'student_id' and exists (
+       select 1 from public.profiles x where lower(x.student_id) = lower(v_new ->> 'student_id') and x.id <> v_uid) then
+    raise exception 'That student ID is already registered.' using errcode = 'P0001';
+  end if;
+
+  delete from public.profile_change_requests where user_id = v_uid and status = 'pending';
+  insert into public.profile_change_requests (user_id, changes, previous)
+  values (v_uid, v_new, v_prev)
+  returning id into v_id;
+  return v_id;
 end $$;
 
--- 6.3 Release a claimed number (e.g. someone signed up with a number that is
---     not theirs). WARNING: deletes the account that claimed it, which also
---     deletes that user's articles, comments and reactions.
-create or replace function public.admin_release_membership(p_number text)
+-- 6.2 A member withdraws their pending request.
+create or replace function public.cancel_profile_change()
+returns void
+language sql security definer set search_path = public
+as $$
+  delete from public.profile_change_requests
+   where user_id = (select auth.uid()) and status = 'pending';
+$$;
+
+-- 6.3 An admin approves (applies the change) or rejects a request.
+create or replace function public.review_profile_change(p_request_id uuid, p_approve boolean, p_note text default null)
 returns void
 language plpgsql security definer set search_path = public
 as $$
 declare
-  v_number text := upper(btrim(p_number));
-  v_uid    uuid;
+  r public.profile_change_requests%rowtype;
 begin
   if not public.is_admin() then
     raise exception 'Admins only.' using errcode = '42501';
   end if;
-
-  select claimed_by into v_uid from public.valid_memberships
-   where membership_number = v_number for update;
-  if not found then
-    raise exception 'Unknown membership number.' using errcode = 'P0001';
-  end if;
-  if v_uid is not null and v_uid = (select auth.uid()) then
-    raise exception 'You cannot release your own membership number.' using errcode = 'P0001';
+  select * into r from public.profile_change_requests where id = p_request_id for update;
+  if not found or r.status <> 'pending' then
+    raise exception 'This request has already been handled.' using errcode = 'P0001';
   end if;
 
-  if v_uid is not null then
-    delete from auth.users where id = v_uid;      -- cascades to profiles + content
+  if p_approve then
+    if r.changes ? 'student_id' and exists (
+         select 1 from public.profiles x where lower(x.student_id) = lower(r.changes ->> 'student_id') and x.id <> r.user_id) then
+      raise exception 'That student ID is now used by another member.' using errcode = 'P0001';
+    end if;
+    update public.profiles
+       set full_name  = coalesce(r.changes ->> 'full_name',  full_name),
+           student_id = coalesce(r.changes ->> 'student_id', student_id),
+           department = coalesce(r.changes ->> 'department', department),
+           batch      = coalesce(r.changes ->> 'batch',      batch)
+     where id = r.user_id;
   end if;
 
-  update public.valid_memberships
-     set is_claimed = false, claimed_by = null, claimed_at = null
-   where membership_number = v_number;
+  update public.profile_change_requests
+     set status      = (case when p_approve then 'approved' else 'rejected' end)::public.change_status,
+         review_note = nullif(btrim(coalesce(p_note, '')), ''),
+         reviewed_by = (select auth.uid()),
+         reviewed_at = now()
+   where id = p_request_id;
 end $$;
 
-revoke all on function public.admin_add_membership_pairs(jsonb, public.user_role) from public, anon;
-revoke all on function public.admin_release_membership(text)                  from public, anon;
-grant execute on function public.admin_add_membership_pairs(jsonb, public.user_role) to authenticated;
-grant execute on function public.admin_release_membership(text)                  to authenticated;
-grant execute on function public.check_membership_number(text, text)             to anon, authenticated;
+-- 6.4 Super admin: make someone an admin. If they already have an account they are
+--     promoted now; otherwise their email is invited and they become an approved
+--     admin the moment they register with it.
+create or replace function public.add_admin(p_email text)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_email text := lower(btrim(coalesce(p_email, '')));
+begin
+  if not public.is_super_admin() then
+    raise exception 'Only the super admin can add admins.' using errcode = '42501';
+  end if;
+  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'Enter a valid email address.' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.profiles where lower(email) = v_email and role = 'admin') then
+    return 'already';
+  end if;
+
+  update public.profiles set role = 'admin', status = 'approved' where lower(email) = v_email;
+  if found then return 'promoted'; end if;
+
+  insert into public.admin_invites (email, invited_by) values (v_email, (select auth.uid()))
+  on conflict do nothing;
+  return 'invited';
+end $$;
+
+-- 6.5 Super admin: take admin access away (the person stays an ordinary member).
+create or replace function public.remove_admin(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  t public.profiles%rowtype;
+begin
+  if not public.is_super_admin() then
+    raise exception 'Only the super admin can remove admins.' using errcode = '42501';
+  end if;
+  select * into t from public.profiles where id = p_user_id;
+  if not found then raise exception 'Unknown user.' using errcode = 'P0001'; end if;
+  if t.is_super_admin then raise exception 'The super admin cannot be removed.' using errcode = '42501'; end if;
+  if t.id = (select auth.uid()) then raise exception 'You cannot remove your own access.' using errcode = 'P0001'; end if;
+  update public.profiles set role = 'member' where id = p_user_id;
+end $$;
+
+create or replace function public.cancel_admin_invite(p_email text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not public.is_super_admin() then
+    raise exception 'Only the super admin can do this.' using errcode = '42501';
+  end if;
+  delete from public.admin_invites where email = lower(btrim(coalesce(p_email, '')));
+end $$;
+
+-- 6.6 Admin: permanently delete a (non-admin) account and everything it wrote.
+create or replace function public.admin_delete_member(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  t public.profiles%rowtype;
+begin
+  if not public.is_admin() then raise exception 'Admins only.' using errcode = '42501'; end if;
+  select * into t from public.profiles where id = p_user_id;
+  if not found then raise exception 'Unknown user.' using errcode = 'P0001'; end if;
+  if t.id = (select auth.uid()) then raise exception 'You cannot delete your own account.' using errcode = 'P0001'; end if;
+  if t.is_super_admin then raise exception 'The super admin cannot be deleted.' using errcode = '42501'; end if;
+  if t.role = 'admin' then raise exception 'Remove their admin access first.' using errcode = 'P0001'; end if;
+  delete from auth.users where id = p_user_id;      -- cascades to the profile and their content
+end $$;
+
+revoke all on function public.request_profile_change(jsonb)                from public, anon;
+revoke all on function public.cancel_profile_change()                      from public, anon;
+revoke all on function public.review_profile_change(uuid, boolean, text)   from public, anon;
+revoke all on function public.add_admin(text)                              from public, anon;
+revoke all on function public.remove_admin(uuid)                           from public, anon;
+revoke all on function public.cancel_admin_invite(text)                    from public, anon;
+revoke all on function public.admin_delete_member(uuid)                    from public, anon;
+grant execute on function public.request_profile_change(jsonb)             to authenticated;
+grant execute on function public.cancel_profile_change()                   to authenticated;
+grant execute on function public.review_profile_change(uuid, boolean, text) to authenticated;
+grant execute on function public.add_admin(text)                           to authenticated;
+grant execute on function public.remove_admin(uuid)                        to authenticated;
+grant execute on function public.cancel_admin_invite(text)                 to authenticated;
+grant execute on function public.admin_delete_member(uuid)                 to authenticated;
 
 
 -- ---------------------------------------------------------------------
@@ -647,8 +832,9 @@ begin
   end loop;
 end $$;
 
-alter table public.valid_memberships enable row level security;
 alter table public.profiles          enable row level security;
+alter table public.profile_change_requests enable row level security;
+alter table public.admin_invites     enable row level security;
 alter table public.news              enable row level security;
 alter table public.articles          enable row level security;
 alter table public.article_reactions enable row level security;
@@ -661,22 +847,41 @@ alter table public.resource_files    enable row level security;
 alter table public.gallery           enable row level security;
 
 -- Belt and braces: anonymous users never touch these tables at all.
-revoke all on public.profiles, public.valid_memberships, public.resource_files from anon;
+revoke all on public.profiles, public.profile_change_requests, public.admin_invites, public.resource_files from anon;
 
--- 7.1 valid_memberships — admin only -------------------------------------
-create policy valid_memberships_admin_all on public.valid_memberships
-  for all to authenticated
-  using ((select public.is_admin())) with check ((select public.is_admin()));
-
--- 7.2 profiles — own row or admin. No INSERT/DELETE policy: rows are created
---     by the signup trigger and removed by cascade from auth.users.
---     Only admins can UPDATE, so nobody can change their own role.
+-- 7.1 profiles — a person sees their own row; admins see everyone.
+--     No INSERT or DELETE policy: rows are created by the signup trigger and
+--     deleted through admin_delete_member(). The profiles_guard trigger limits
+--     WHAT each kind of user may change (members: about + photo only).
 create policy profiles_select_own on public.profiles
   for select to authenticated
   using (id = (select auth.uid()));
-create policy profiles_admin_all on public.profiles
-  for all to authenticated
-  using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy profiles_admin_select on public.profiles
+  for select to authenticated
+  using ((select public.is_admin()));
+create policy profiles_self_update on public.profiles
+  for update to authenticated
+  using (id = (select auth.uid()) and status = 'approved')
+  with check (id = (select auth.uid()));
+-- admins may update anyone except a super admin who is not themselves
+create policy profiles_admin_update on public.profiles
+  for update to authenticated
+  using ((select public.is_admin()) and (id = (select auth.uid()) or not is_super_admin))
+  with check ((select public.is_admin()));
+
+-- 7.2 profile_change_requests — own requests or admin. Created and decided
+--     only through the RPCs in section 6; a member may also withdraw a pending one.
+create policy change_requests_select on public.profile_change_requests
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_admin()));
+create policy change_requests_withdraw on public.profile_change_requests
+  for delete to authenticated
+  using (user_id = (select auth.uid()) and status = 'pending');
+
+-- 7.2b admin_invites — visible to admins; written only by add_admin() / cancel_admin_invite()
+create policy admin_invites_select on public.admin_invites
+  for select to authenticated
+  using ((select public.is_admin()));
 
 -- 7.3 news ---------------------------------------------------------------
 create policy news_public_read on public.news
@@ -803,12 +1008,22 @@ create policy resource_files_admin_all on public.resource_files
 -- ---------------------------------------------------------------------
 -- 8. STORAGE BUCKETS + POLICIES
 -- ---------------------------------------------------------------------
+--  site-media      PUBLIC   admin uploads: news, activities, panel, alumni,
+--                           gallery, resource thumbnails (folders by type)
+--  article-covers  PUBLIC   members upload into their own folder <user_id>/…
+--  resource-files  PRIVATE  admin uploads; members read via signed URLs
+--  member-photos   PRIVATE  registration photos (anyone may upload ONE small image
+--                           into requests/ when applying; only admins and the owner can view)
+-- Public buckets serve files by URL but there is NO anon SELECT policy, so
+-- nobody can list a bucket's contents.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('site-media', 'site-media', true, 5 * 1024 * 1024,
      array['image/jpeg','image/png','image/webp','image/avif']),
   ('article-covers', 'article-covers', true, 3 * 1024 * 1024,
      array['image/jpeg','image/png','image/webp','image/avif']),
+  ('member-photos', 'member-photos', false, 1024 * 1024,
+     array['image/jpeg','image/png','image/webp']),
   ('resource-files', 'resource-files', false, 50 * 1024 * 1024,
      array['application/pdf',
            'application/vnd.ms-powerpoint',
@@ -872,6 +1087,21 @@ create policy mnec_article_covers_update on storage.objects for update to authen
 create policy mnec_article_covers_delete on storage.objects for delete to authenticated
   using (bucket_id = 'article-covers'
          and ((storage.foldername(name))[1] = (select auth.uid())::text or (select public.is_admin())));
+
+-- member-photos: applicants (not yet logged in) may add a file under requests/ but can
+-- never list, read or overwrite anything. Admins see every photo; a member sees their own.
+create policy mnec_member_photos_insert on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'member-photos' and name ~ '^requests/[0-9a-f-]{36}\.(jpg|png|webp)$');
+create policy mnec_member_photos_select on storage.objects for select to authenticated
+  using (bucket_id = 'member-photos'
+         and ((select public.is_admin())
+              or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.photo_path = name)));
+-- removable by admins, or by the member whose profile currently points at the file
+-- (used when they replace their photo: the old file is deleted just before the new path is saved)
+create policy mnec_member_photos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'member-photos'
+         and ((select public.is_admin())
+              or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.photo_path = name)));
 
 -- =====================================================================
 -- END OF SCHEMA

@@ -28,13 +28,13 @@ export default function Hero() {
           The student-led academic and professional society of the {club.department} at {club.host}.
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
-          <Button to="/register" variant="accent" size="lg">Join MNEC</Button>
+          <Button to="/register" variant="accent" size="lg">Apply to join</Button>
           <Button to="/activities" variant="outline" size="lg" className="border-white/30 text-white hover:border-white hover:bg-white/10">
             See our activities
           </Button>
         </div>
         <p className="mt-5 text-sm text-navy-300">
-          Already registered with a membership number?{' '}
+          Already an approved member?{' '}
           <Link to="/login" className="font-medium text-white underline underline-offset-4 hover:text-glow-500">Log in</Link>
         </p>
       </Container>

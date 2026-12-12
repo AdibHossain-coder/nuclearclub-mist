@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   CalendarDays, ClipboardCheck, GraduationCap, Images, LayoutDashboard, Library,
-  Newspaper, Ticket, Users, UsersRound,
+  Newspaper, ShieldCheck, UserPen, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import Container from '@/components/ui/Container'
@@ -9,11 +9,13 @@ import Container from '@/components/ui/Container'
 const groups = [
   { label: 'Review', items: [
     { to: '/admin', label: 'Overview', Icon: LayoutDashboard, end: true },
+    { to: '/admin/requests', label: 'Membership requests', Icon: UserPlus },
+    { to: '/admin/edit-requests', label: 'Edit requests', Icon: UserPen },
     { to: '/admin/moderation', label: 'Article moderation', Icon: ClipboardCheck },
   ] },
-  { label: 'Membership', items: [
-    { to: '/admin/memberships', label: 'Membership numbers', Icon: Ticket },
+  { label: 'People', items: [
     { to: '/admin/members', label: 'Members', Icon: Users },
+    { to: '/admin/admins', label: 'Admins', Icon: ShieldCheck },
   ] },
   { label: 'Content', items: [
     { to: '/admin/news', label: 'News', Icon: Newspaper },

@@ -65,4 +65,5 @@ export const LABELS = {
     publication: 'Publication', video: 'Video', other: 'Other',
   },
   status: { pending: 'Pending review', approved: 'Approved', rejected: 'Changes requested' },
+  member: { pending: 'Waiting for approval', approved: 'Approved', rejected: 'Not approved', suspended: 'Suspended' },
 }

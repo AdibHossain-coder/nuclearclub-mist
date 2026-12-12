@@ -1,9 +1,11 @@
 import { supabase } from './supabase'
+import { resizeImage } from './image'
 
 export const BUCKETS = {
   media: 'site-media',       // public — admin uploads (news, activities, panel, alumni, gallery, thumbnails)
   covers: 'article-covers',  // public — members upload into <user_id>/
   files: 'resource-files',   // private — members read through signed URLs
+  photos: 'member-photos',   // private — registration / profile photos, admins + the owner only
 }
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
@@ -66,4 +68,34 @@ export async function getSignedUrl(path, expiresInSeconds = 3600, { download = f
     .createSignedUrl(path, expiresInSeconds, download ? { download: true } : undefined)
   if (error) throw error
   return data.signedUrl
+}
+
+/**
+ * Upload a member photo (resized to a small JPEG). Applicants are not logged in yet, so the
+ * database only lets this write into requests/<random-uuid>.jpg and never read or list.
+ * Returns the storage path to keep on the profile.
+ */
+export async function uploadMemberPhoto(file) {
+  const blob = await resizeImage(file)
+  const path = `requests/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from(BUCKETS.photos).upload(path, blob, {
+    contentType: 'image/jpeg',
+    cacheControl: '3600',
+    upsert: false,
+  })
+  if (error) throw error
+  return path
+}
+
+/** Short-lived URL for a private member photo (admins and the owner only). */
+export async function getMemberPhotoUrl(path, expiresInSeconds = 3600) {
+  const { data, error } = await supabase.storage.from(BUCKETS.photos).createSignedUrl(path, expiresInSeconds)
+  if (error) throw error
+  return data.signedUrl
+}
+
+export async function removeMemberPhoto(path) {
+  if (!path) return
+  const { error } = await supabase.storage.from(BUCKETS.photos).remove([path])
+  if (error) throw error
 }

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, CircleCheck, LogOut, PenLine, ShieldCheck } from 'lucide-react'
+import { BookOpen, CircleCheck, LogOut, PenLine, ShieldCheck, UserRound } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import MyArticles from '@/components/articles/MyArticles'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import MemberAvatar from '@/components/ui/MemberAvatar'
 
 export default function Dashboard() {
-  const { profile, isAdmin, signOut } = useAuth()
+  const { profile, isAdmin, isSuperAdmin, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -22,18 +23,21 @@ export default function Dashboard() {
     <>
       <title>Dashboard — MNEC</title>
       <header className="border-b border-line bg-white">
-        <Container className="flex flex-wrap items-end justify-between gap-6 py-10 sm:py-12">
-          <div>
-            <p className="flex items-center gap-2 text-sm text-muted">
-              <Badge tone={isAdmin ? 'dark' : 'glow'}>{isAdmin ? 'Admin' : 'Member'}</Badge>
-              <span className="font-mono">{profile?.membership_number}</span>
-              {profile?.batch && <span>· Batch {profile.batch}</span>}
-            </p>
-            <h1 className="mt-3 text-3xl sm:text-4xl">Welcome, {profile?.full_name?.split(' ')[0] ?? 'member'}</h1>
+        <Container className="flex flex-wrap items-center justify-between gap-6 py-10 sm:py-12">
+          <div className="flex items-center gap-5">
+            <MemberAvatar path={profile?.photo_path} name={profile?.full_name} className="size-20" />
+            <div>
+              <p className="flex items-center gap-2 text-sm text-muted">
+                {isSuperAdmin ? <Badge tone="dark">Super admin</Badge> : <Badge tone={isAdmin ? 'dark' : 'glow'}>{isAdmin ? 'Admin' : 'Member'}</Badge>}
+                <span>{profile?.department} · Batch {profile?.batch}</span>
+              </p>
+              <h1 className="mt-2 text-3xl sm:text-4xl">Welcome, {profile?.full_name?.split(' ')[0] ?? 'member'}</h1>
+            </div>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button to="/dashboard/articles/new"><PenLine className="size-4" aria-hidden="true" />Write an article</Button>
-            <Button to="/resources" variant="outline"><BookOpen className="size-4" aria-hidden="true" />Open resources</Button>
+            <Button to="/dashboard/profile" variant="outline"><UserRound className="size-4" aria-hidden="true" />My profile</Button>
+            <Button to="/resources" variant="outline"><BookOpen className="size-4" aria-hidden="true" />Resources</Button>
             {isAdmin && <Button to="/admin" variant="outline"><ShieldCheck className="size-4" aria-hidden="true" />Admin</Button>}
           </div>
         </Container>
@@ -55,29 +59,11 @@ export default function Dashboard() {
           <MyArticles />
         </section>
 
-        <section className="mt-14 border-t border-line pt-8" aria-labelledby="account">
-          <h2 id="account" className="text-2xl">Account</h2>
-          <dl className="mt-4 grid max-w-xl gap-x-8 gap-y-3 sm:grid-cols-[10rem_1fr]">
-            {[
-              ['Name', profile?.full_name],
-              ['Email', profile?.email],
-              ['Student ID', profile?.student_id],
-              ['Batch', profile?.batch],
-              ['Membership number', profile?.membership_number],
-            ].map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-sm text-muted">{k}</dt>
-                <dd className="font-medium">{v ?? '—'}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-4 max-w-xl text-sm text-muted">
-            To correct your name, student ID or batch, ask a club admin. They can update it for you.
-          </p>
-          <Button variant="outline" size="sm" className="mt-6" onClick={signOut}>
+        <div className="mt-14 border-t border-line pt-8">
+          <Button variant="outline" size="sm" onClick={signOut}>
             <LogOut className="size-4" aria-hidden="true" />Log out
           </Button>
-        </section>
+        </div>
       </Container>
     </>
   )

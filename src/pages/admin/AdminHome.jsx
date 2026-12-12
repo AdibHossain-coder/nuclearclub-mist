@@ -13,14 +13,16 @@ const count = (table, apply) => {
 }
 
 async function loadCounts() {
-  const [pending, members, available, claimed] = await Promise.all([
+  const results = await Promise.all([
+    count('profiles', (q) => q.eq('role', 'member').eq('status', 'pending')),
+    count('profile_change_requests', (q) => q.eq('status', 'pending')),
     count('articles', (q) => q.eq('status', 'pending')),
-    count('profiles'),
-    count('valid_memberships', (q) => q.eq('is_claimed', false)),
-    count('valid_memberships', (q) => q.eq('is_claimed', true)),
+    count('profiles', (q) => q.eq('role', 'member').eq('status', 'approved')),
+    count('profiles', (q) => q.eq('role', 'admin')),
   ])
-  const error = [pending, members, available, claimed].find((r) => r.error)?.error ?? null
-  return { error, data: error ? null : { pending: pending.count, members: members.count, available: available.count, claimed: claimed.count } }
+  const error = results.find((r) => r.error)?.error ?? null
+  const [requests, edits, articles, members, admins] = results.map((r) => r.count)
+  return { error, data: error ? null : { requests, edits, articles, members, admins } }
 }
 
 function Stat({ label, value, to, urgent }) {
@@ -41,14 +43,15 @@ export default function AdminHome() {
     <AdminPage title="Overview" description="What needs your attention, and shortcuts to everything you can manage.">
       <QueryBoundary
         query={query}
-        skeleton={<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>}
+        skeleton={<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28" />)}</div>}
       >
         {(c) => (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Articles waiting for review" value={c.pending} to="/admin/moderation" urgent />
-            <Stat label="Registered members" value={c.members} to="/admin/members" />
-            <Stat label="Membership numbers available" value={c.available} to="/admin/memberships" />
-            <Stat label="Membership numbers claimed" value={c.claimed} to="/admin/memberships" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Stat label="Membership requests waiting" value={c.requests} to="/admin/requests" urgent />
+            <Stat label="Edit requests waiting" value={c.edits} to="/admin/edit-requests" urgent />
+            <Stat label="Articles waiting for review" value={c.articles} to="/admin/moderation" urgent />
+            <Stat label="Approved members" value={c.members} to="/admin/members" />
+            <Stat label="Admins" value={c.admins} to="/admin/admins" />
           </div>
         )}
       </QueryBoundary>

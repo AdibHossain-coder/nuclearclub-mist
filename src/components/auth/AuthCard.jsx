@@ -16,6 +16,10 @@ export default function AuthCard({ title, intro, children, footer, wide = false 
 
 export function FormAlert({ children, tone = 'danger' }) {
   if (!children) return null
-  const cls = tone === 'danger' ? 'border-danger-700/25 bg-danger-100 text-danger-700' : 'border-ok-700/25 bg-ok-100 text-ok-700'
+  const cls = {
+    danger: 'border-danger-700/25 bg-danger-100 text-danger-700',
+    ok: 'border-ok-700/25 bg-ok-100 text-ok-700',
+    info: 'border-fuel-500/40 bg-fuel-100 text-fuel-700',
+  }[tone]
   return <div role={tone === 'danger' ? 'alert' : 'status'} className={`rounded-md border px-3.5 py-3 text-sm ${cls}`}>{children}</div>
 }

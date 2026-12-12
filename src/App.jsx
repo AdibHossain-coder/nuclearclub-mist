@@ -20,7 +20,9 @@ const ArticleDetail = lazy(() => import('@/pages/ArticleDetail'))
 const AdminLayout = lazy(() => import('@/components/admin/AdminLayout'))
 const AdminHome = lazy(() => import('@/pages/admin/AdminHome'))
 const ModerationQueue = lazy(() => import('@/pages/admin/ModerationQueue'))
-const Memberships = lazy(() => import('@/pages/admin/Memberships'))
+const MembershipRequests = lazy(() => import('@/pages/admin/MembershipRequests'))
+const EditRequests = lazy(() => import('@/pages/admin/EditRequests'))
+const Admins = lazy(() => import('@/pages/admin/Admins'))
 const Members = lazy(() => import('@/pages/admin/Members'))
 const ManageNews = lazy(() => import('@/pages/admin/ManageNews'))
 const ManageActivities = lazy(() => import('@/pages/admin/ManageActivities'))
@@ -34,6 +36,7 @@ const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const Dashboard = lazy(() => import('@/pages/dashboard/Dashboard'))
 const ArticleEditor = lazy(() => import('@/pages/dashboard/ArticleEditor'))
+const Profile = lazy(() => import('@/pages/dashboard/Profile'))
 
 export default function App() {
   return (
@@ -57,6 +60,7 @@ export default function App() {
 
         <Route element={<MemberRoute />}>
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="dashboard/profile" element={<Profile />} />
           <Route path="dashboard/articles/new" element={<ArticleEditor />} />
           <Route path="dashboard/articles/:id/edit" element={<ArticleEditor />} />
         </Route>
@@ -65,7 +69,9 @@ export default function App() {
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<AdminHome />} />
             <Route path="moderation" element={<ModerationQueue />} />
-            <Route path="memberships" element={<Memberships />} />
+            <Route path="requests" element={<MembershipRequests />} />
+            <Route path="edit-requests" element={<EditRequests />} />
+            <Route path="admins" element={<Admins />} />
             <Route path="members" element={<Members />} />
             <Route path="news" element={<ManageNews />} />
             <Route path="activities" element={<ManageActivities />} />
