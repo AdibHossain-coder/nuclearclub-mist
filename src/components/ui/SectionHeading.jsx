@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 export default function SectionHeading({ title, children, to, linkLabel = 'View all', onDark = false, className, id }) {
@@ -12,11 +13,12 @@ export default function SectionHeading({ title, children, to, linkLabel = 'View 
         <Link
           to={to}
           className={cn(
-            'text-sm font-medium underline underline-offset-4',
+            'group inline-flex items-center gap-1.5 text-sm font-semibold underline decoration-current/40 underline-offset-4 transition-colors',
             onDark ? 'text-glow-500 hover:text-white' : 'text-glow-700 hover:text-navy-900',
           )}
         >
           {linkLabel}
+          <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
         </Link>
       )}
     </div>

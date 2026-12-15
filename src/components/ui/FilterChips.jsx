@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { cn } from '@/lib/cn'
 
 /**
- * Single-select filter with spring-gliding active Cherenkov pill.
+ * Single-select filter with spring-gliding active pill matching MNEC's navy palette.
  */
 export default function FilterChips({ options, value, onChange, label }) {
   const groupId = useId()
@@ -21,21 +21,21 @@ export default function FilterChips({ options, value, onChange, label }) {
             className={cn(
               'relative h-9 rounded-md border px-3.5 text-sm font-medium transition-colors duration-200',
               active
-                ? 'border-glow-500/60 text-glow-700'
-                : 'border-line bg-surface text-navy-900 hover:border-glow-500/40',
+                ? 'border-navy-900 text-white'
+                : 'border-line bg-surface text-navy-900 hover:border-navy-900/45',
             )}
           >
             {active && (
               <motion.span
                 layoutId={`chip-pill-${groupId}`}
-                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                className="pointer-events-none absolute inset-0 rounded-[inherit] border border-glow-500 bg-glow-500/15 shadow-[0_0_16px_-4px_rgba(25,181,216,0.45)]"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="pointer-events-none absolute inset-0 rounded-[inherit] bg-navy-900 shadow-xs"
               />
             )}
             <span className="relative z-10">
               {o.label}
               {o.count != null && (
-                <span className={cn('ml-1.5 tabular-nums', active ? 'text-glow-700/85' : 'text-muted')}>
+                <span className={cn('ml-1.5 tabular-nums', active ? 'text-navy-300' : 'text-muted')}>
                   {o.count}
                 </span>
               )}
