@@ -2,17 +2,18 @@ import { LockOpen } from 'lucide-react'
 import { LABELS } from '@/lib/format'
 import Badge from '@/components/ui/Badge'
 import CoverFallback from '@/components/ui/CoverFallback'
+import TiltCard from '@/components/ui/TiltCard'
 import FileButton from './FileButton'
 import MembersOnlyBadge from './MembersOnlyBadge'
 
 export default function ResourceCard({ resource, isMember, onPlay }) {
   const files = [...(resource.resource_files ?? [])].sort((a, b) => a.display_order - b.display_order)
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-line bg-white">
+    <TiltCard as="article" accent="glow">
       {resource.thumbnail_url ? (
-        <img src={resource.thumbnail_url} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
+        <img src={resource.thumbnail_url} alt="" loading="lazy" className="aspect-[16/9] w-full border-b border-line object-cover" />
       ) : (
-        <CoverFallback className="aspect-[16/9] w-full" />
+        <CoverFallback className="aspect-[16/9] w-full border-b border-line" />
       )}
       <div className="flex flex-1 flex-col p-5">
         <p className="flex flex-wrap items-center gap-2">
@@ -22,7 +23,7 @@ export default function ResourceCard({ resource, isMember, onPlay }) {
         <h2 className="mt-3 text-xl">{resource.title}</h2>
         {resource.description && <p className="mt-2 text-[0.95rem] text-muted">{resource.description}</p>}
         {resource.tags?.length > 0 && (
-          <p className="mt-3 text-sm text-muted">{resource.tags.slice(0, 4).map((t) => `#${t}`).join('  ')}</p>
+          <p className="mt-3 font-mono text-xs text-muted">{resource.tags.slice(0, 4).map((t) => `#${t}`).join('  ')}</p>
         )}
 
         <div className="mt-auto pt-5">
@@ -37,6 +38,6 @@ export default function ResourceCard({ resource, isMember, onPlay }) {
           )}
         </div>
       </div>
-    </article>
+    </TiltCard>
   )
 }

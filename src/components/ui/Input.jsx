@@ -3,8 +3,8 @@ import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 export const controlClass =
-  'block w-full rounded-md border border-navy-900/25 bg-white px-3.5 text-[0.95rem] text-navy-900 ' +
-  'placeholder:text-navy-300 focus-visible:border-glow-700 disabled:bg-navy-100/60 aria-[invalid=true]:border-danger-700'
+  'block w-full rounded-md border border-line bg-surface px-3.5 text-[0.95rem] text-navy-900 ' +
+  'placeholder:text-muted/65 transition-colors focus-visible:border-glow-500 disabled:bg-navy-100/60 aria-[invalid=true]:border-danger-700'
 
 export function Input({ className, ...props }) {
   return <input className={cn(controlClass, 'h-11', className)} {...props} />
@@ -53,7 +53,7 @@ export function Field({ label, hint, error, children, className }) {
 export function Checkbox({ label, hint, className, ...props }) {
   return (
     <label className={cn('flex cursor-pointer items-start gap-3', className)}>
-      <input type="checkbox" className="mt-1 size-4 shrink-0 rounded border-navy-900/40 accent-navy-900" {...props} />
+      <input type="checkbox" className="mt-1 size-4 shrink-0 rounded border-line accent-glow-500" {...props} />
       <span>
         <span className="text-sm font-medium">{label}</span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}

@@ -284,6 +284,8 @@ create index if not exists idx_activities_year           on public.activities (y
 create index if not exists idx_gallery_album_year        on public.gallery (album, year);
 create index if not exists idx_resource_files_resource   on public.resource_files (resource_id);
 create index if not exists idx_panel_order               on public.panel_members (section, display_order);
+create unique index if not exists idx_panel_role_term_seed
+  on public.panel_members (section, role_title, coalesce(term, ''));
 
 
 -- ---------------------------------------------------------------------
@@ -786,10 +788,10 @@ begin
   delete from public.admin_invites where email = lower(btrim(coalesce(p_email, '')));
 end $$;
 
--- 6.6 Admin: permanently delete a (non-admin) account and everything it wrote.
+-- 6.6 Admin: permanently delete a (non-admin) account, its storage objects, and everything it wrote.
 create or replace function public.admin_delete_member(p_user_id uuid)
 returns void
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, storage
 as $$
 declare
   t public.profiles%rowtype;
@@ -800,6 +802,12 @@ begin
   if t.id = (select auth.uid()) then raise exception 'You cannot delete your own account.' using errcode = 'P0001'; end if;
   if t.is_super_admin then raise exception 'The super admin cannot be deleted.' using errcode = '42501'; end if;
   if t.role = 'admin' then raise exception 'Remove their admin access first.' using errcode = 'P0001'; end if;
+
+  -- Clean up member storage objects first so auth.users deletion never orphans files or hits FK blocks
+  delete from storage.objects
+   where (bucket_id = 'article-covers' and (storage.foldername(name))[1] = p_user_id::text)
+      or (bucket_id = 'member-photos' and t.photo_path is not null and name = t.photo_path);
+
   delete from auth.users where id = p_user_id;      -- cascades to the profile and their content
 end $$;
 

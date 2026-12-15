@@ -35,6 +35,7 @@ export default function Register() {
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState(null) // email address once the application has been sent
   const picker = useRef(null)
+  const uploadedPhotoCache = useRef({ file: null, path: null })
 
   // preview of the chosen photo (revoked when replaced or on leaving the page)
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function Register() {
     const problem = validateImage(file, 10)
     if (problem) { setErrors((x) => ({ ...x, photo: problem })); return }
     setPhoto(file)
+    uploadedPhotoCache.current = { file: null, path: null }
     setErrors((x) => ({ ...x, photo: undefined }))
   }
 
@@ -69,7 +71,14 @@ export default function Register() {
     if (Object.keys(found).length) return
 
     setBusy(true)
-    const { error } = await signUp({ ...values, photoFile: photo, captchaToken: token })
+    const cachedPath = uploadedPhotoCache.current.file === photo ? uploadedPhotoCache.current.path : null
+    const { error, photoPath } = await signUp({
+      ...values,
+      photoFile: photo,
+      existingPhotoPath: cachedPath,
+      captchaToken: token,
+    })
+    if (photoPath) uploadedPhotoCache.current = { file: photo, path: photoPath }
     setBusy(false)
     if (error) {
       setFormError(error)

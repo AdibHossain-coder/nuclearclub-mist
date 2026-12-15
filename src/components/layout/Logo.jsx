@@ -15,7 +15,7 @@ export default function Logo({ onDark = false, collapseSubtitle = false, emblem 
     return (
       <span className="flex items-center gap-3">
         <img
-          src="/images/mnec-logo.webp"
+          src={`${import.meta.env.BASE_URL}images/mnec-logo.webp`}
           alt=""
           width="640"
           height="640"

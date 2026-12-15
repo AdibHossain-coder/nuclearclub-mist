@@ -2,14 +2,13 @@
 
 /* ------------------------------------------------------------------
    MNEC design tokens (Tailwind 4 @theme)
-   navy   – reactor vessel / ink          glow – Cherenkov cyan
-   paper  – cool off-white surfaces       fuel – amber accent
+   Supports Cleanroom Light Mode (:root) & Cherenkov Reactor Dark Mode (.dark)
    ------------------------------------------------------------------ */
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
 
-  --color-navy-950: #071a2e;
+  --color-navy-950: #040d1a;
   --color-navy-900: #0b2239;
   --color-navy-800: #12304f;
   --color-navy-700: #1c4570;
@@ -17,39 +16,102 @@
   --color-navy-300: #8fa8c2;
   --color-navy-100: #dde6f0;
 
-  --color-paper: #f5f7fa;
+  --color-paper: #f3f6fa;
   --color-surface: #ffffff;
-  --color-line: #d9e1ea;
+  --color-line: #d6e0eb;
   --color-muted: #4a5b6e;
 
-  --color-glow-100: #ddf4fa;
+  --color-glow-100: #d8f3fb;
   --color-glow-500: #19b5d8;
-  --color-glow-700: #0b7c98;
+  --color-glow-700: #0a7a96;
 
   --color-fuel-100: #fbefd9;
   --color-fuel-500: #e6a23c;
   --color-fuel-700: #94590a;
 
   --color-danger-100: #fde8e8;
-  --color-danger-700: #a32020;
+  --color-danger-700: #b42323;
   --color-ok-100: #def3e6;
-  --color-ok-700: #17663a;
+  --color-ok-700: #156d3b;
 
-  --shadow-lift: 0 1px 2px rgb(11 34 57 / 0.06), 0 8px 24px -12px rgb(11 34 57 / 0.25);
+  --shadow-lift: 0 2px 4px rgb(11 34 57 / 0.06), 0 12px 28px -10px rgb(11 34 57 / 0.22);
+  --shadow-reactor: 0 20px 45px -15px rgb(4 13 26 / 0.55), 0 0 28px -6px rgb(25 181 216 / 0.35);
+}
+
+/* ---- Hyper-Realistic Deep Reactor Containment Dark Palette --------------- */
+html.dark {
+  color-scheme: dark;
+  --color-paper: #050c17;
+  --color-surface: #0b1829;
+  --color-line: #1b314d;
+  --color-muted: #93abc4;
+
+  --color-navy-100: #132740;
+  --color-navy-300: #7e9ab8;
+
+  --color-glow-100: rgba(25, 181, 216, 0.16);
+  --color-glow-500: #22d3ee;
+  --color-glow-700: #38bdf8;
+
+  --color-fuel-100: rgba(230, 162, 60, 0.16);
+  --color-fuel-500: #fbbf24;
+  --color-fuel-700: #fcd34d;
+
+  --color-danger-100: rgba(244, 63, 94, 0.16);
+  --color-danger-700: #fb7185;
+  --color-ok-100: rgba(16, 185, 129, 0.16);
+  --color-ok-700: #34d399;
+
+  --shadow-lift: 0 14px 34px -10px rgba(0, 0, 0, 0.75), 0 0 1px 1px rgba(56, 189, 248, 0.12);
 }
 
 @layer base {
   html {
     scroll-padding-top: 5.5rem;
+    scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
   body {
-    background: var(--color-paper);
+    background-color: var(--color-paper);
     color: var(--color-navy-900);
     font-family: var(--font-sans);
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
+  html.dark body {
+    color: #e6eff8;
+    background-image:
+      radial-gradient(ellipse 75% 45% at 15% -5%, rgba(34, 211, 238, 0.11), transparent 55%),
+      radial-gradient(ellipse 55% 40% at 88% 15%, rgba(251, 191, 36, 0.07), transparent 50%);
+    background-attachment: fixed;
+  }
+
+  /* Adapt legacy hardcoded white surfaces & dark-navy body text in Dark Mode */
+  html.dark .bg-white {
+    background-color: var(--color-surface);
+  }
+  html.dark .bg-white\/90,
+  html.dark .bg-white\/80 {
+    background-color: rgba(6, 16, 30, 0.88);
+  }
+  html.dark .bg-white\/60,
+  html.dark .bg-white\/50 {
+    background-color: rgba(11, 24, 41, 0.65);
+  }
+  html.dark .text-navy-900,
+  html.dark .text-navy-950 {
+    color: #ecf3fb;
+  }
+  html.dark .text-navy-800,
+  html.dark .text-navy-800\/80 {
+    color: #c6d7ea;
+  }
+  /* Preserve crisp dark text on bright amber accent buttons */
+  html.dark .bg-fuel-500.text-navy-950 {
+    color: #040d1a;
+  }
+
   h1, h2, h3, h4 {
     font-weight: 600;
     letter-spacing: -0.015em;
@@ -57,23 +119,27 @@
     text-wrap: balance;
   }
   p { text-wrap: pretty; }
-  ::selection { background: var(--color-glow-100); color: var(--color-navy-950); }
+  ::selection { background: var(--color-glow-500); color: #040d1a; }
 
   :focus-visible {
-    outline: 2px solid var(--color-glow-700);
+    outline: 2px solid var(--color-glow-500);
     outline-offset: 2px;
     border-radius: 3px;
   }
-  /* controls on dark surfaces */
   .on-dark :focus-visible { outline-color: var(--color-glow-500); }
 }
 
 @layer components {
+  .hex-grid-bg {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 0L56 16V50L28 66L0 50V16Z' fill='none' stroke='rgba(56,189,248,0.09)' stroke-width='1'/%3E%3Cpath d='M28 34L56 50V84L28 100L0 84V50Z' fill='none' stroke='rgba(56,189,248,0.09)' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 56px 100px;
+  }
+
   /* Long-form reading (news bodies, articles) */
   .reading {
     font-family: var(--font-serif);
     font-size: 1.125rem;
-    line-height: 1.75;
+    line-height: 1.78;
     max-width: 68ch;
   }
   .reading > * + * { margin-top: 1.1em; }
@@ -96,32 +162,24 @@
     border-radius: 4px;
   }
   .reading pre {
-    background: var(--color-navy-900);
+    background: #061325;
     color: #e8eef5;
     padding: 1rem;
-    border-radius: 6px;
+    border-radius: 8px;
+    border: 1px solid var(--color-line);
     overflow-x: auto;
   }
   .reading pre code { background: none; padding: 0; color: inherit; }
-  .reading img { max-width: 100%; border-radius: 6px; }
+  .reading img { max-width: 100%; border-radius: 8px; }
   .reading table { width: 100%; border-collapse: collapse; font-family: var(--font-sans); font-size: 0.95rem; }
-  .reading th, .reading td { border: 1px solid var(--color-line); padding: 0.5rem 0.75rem; text-align: left; }
+  .reading th, .reading td { border: 1px solid var(--color-line); padding: 0.55rem 0.75rem; text-align: left; }
   .reading th { background: var(--color-navy-100); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
 }
 
 /* ---- Home hero motion (reactor lattice) ---------------------------------- */
 @keyframes cell-pulse {
-  0%, 100% { opacity: 0.06; }
-  50% { opacity: 0.55; }
+  0%, 100% { opacity: 0.08; }
+  50% { opacity: 0.58; }
 }
 @keyframes track-run {
   from { stroke-dashoffset: 420; }

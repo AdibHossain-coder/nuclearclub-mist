@@ -54,7 +54,10 @@ function initialValues(config, row) {
       case 'checkbox': v[f.name] = Boolean(raw); break
       case 'tags': v[f.name] = Array.isArray(raw) ? raw.join(', ') : (raw ?? ''); break
       case 'datetime': v[f.name] = toLocalInput(raw) || (typeof raw === 'string' && raw.length === 16 ? raw : ''); break
-      case 'image': v[f.name] = raw ?? null; break
+      case 'image':
+        v[f.name] = raw ?? null
+        if (f.pathField) v[f.pathField] = row?.[f.pathField] ?? null
+        break
       case 'select': v[f.name] = raw ?? f.options?.[0]?.value ?? ''; break
       default: v[f.name] = raw == null ? '' : String(raw)
     }
@@ -240,8 +243,8 @@ export default function CrudPage({ config }) {
     return rows.filter((r) => config.searchKeys.some((k) => String(r[k] ?? '').toLowerCase().includes(needle)))
   }, [rows, text, config.searchKeys])
 
-  const safeRemove = async (bucket, url) => {
-    try { await removeFile(bucket, pathFromPublicUrl(bucket, url)) } catch { /* a leftover file is harmless */ }
+  const safeRemove = async (bucket, url, explicitPath = null) => {
+    try { await removeFile(bucket, explicitPath || pathFromPublicUrl(bucket, url)) } catch { /* a leftover file is harmless */ }
   }
 
   /** Delete uploads from this form session that the saved record does not use. */
@@ -262,7 +265,15 @@ export default function CrudPage({ config }) {
     const finalUrls = imageFields.map((f) => saved[f.name]).filter(Boolean)
     await cleanupUploads(finalUrls)
     // images that were replaced or removed are no longer used
-    if (row) await Promise.all(imageFields.map((f) => (row[f.name] && row[f.name] !== values[f.name] ? safeRemove(bucketOf(f), row[f.name]) : null)))
+    if (row) {
+      await Promise.all(
+        imageFields.map((f) =>
+          row[f.name] && row[f.name] !== values[f.name]
+            ? safeRemove(bucketOf(f), row[f.name], f.pathField ? row[f.pathField] : null)
+            : null,
+        ),
+      )
+    }
     query.refetch()
     setFlash(`${config.singular[0].toUpperCase()}${config.singular.slice(1)} ${row ? 'updated' : 'created'}.`)
     if (!row && config.keepOpenAfterCreate) setEditing({ row: saved })
@@ -276,7 +287,11 @@ export default function CrudPage({ config }) {
       await config.beforeDelete?.(toDelete)
       const { error } = await supabase.from(config.table).delete().eq('id', toDelete.id)
       if (error) throw error
-      await Promise.all(imageFields.map((f) => (toDelete[f.name] ? safeRemove(bucketOf(f), toDelete[f.name]) : null)))
+      await Promise.all(
+        imageFields.map((f) =>
+          toDelete[f.name] ? safeRemove(bucketOf(f), toDelete[f.name], f.pathField ? toDelete[f.pathField] : null) : null,
+        ),
+      )
       setToDelete(null)
       setFlash(`${config.singular[0].toUpperCase()}${config.singular.slice(1)} deleted.`)
       query.refetch()

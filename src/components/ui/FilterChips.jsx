@@ -1,10 +1,13 @@
+import { useId } from 'react'
+import { motion } from 'framer-motion'
 import { cn } from '@/lib/cn'
 
 /**
- * Single-select filter. options: [{ value, label, count? }]; include an "all" option yourself.
- * Rendered as toggle buttons so it works with keyboard and screen readers.
+ * Single-select filter with spring-gliding active Cherenkov pill.
  */
 export default function FilterChips({ options, value, onChange, label }) {
+  const groupId = useId()
+
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => {
@@ -16,14 +19,27 @@ export default function FilterChips({ options, value, onChange, label }) {
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'h-9 rounded-md border px-3.5 text-sm font-medium transition-colors',
+              'relative h-9 rounded-md border px-3.5 text-sm font-medium transition-colors duration-200',
               active
-                ? 'border-navy-900 bg-navy-900 text-white'
-                : 'border-navy-900/20 bg-white text-navy-900 hover:border-navy-900/50',
+                ? 'border-glow-500/60 text-glow-700'
+                : 'border-line bg-surface text-navy-900 hover:border-glow-500/40',
             )}
           >
-            {o.label}
-            {o.count != null && <span className={cn('ml-1.5 tabular-nums', active ? 'text-navy-300' : 'text-muted')}>{o.count}</span>}
+            {active && (
+              <motion.span
+                layoutId={`chip-pill-${groupId}`}
+                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                className="pointer-events-none absolute inset-0 rounded-[inherit] border border-glow-500 bg-glow-500/15 shadow-[0_0_16px_-4px_rgba(25,181,216,0.45)]"
+              />
+            )}
+            <span className="relative z-10">
+              {o.label}
+              {o.count != null && (
+                <span className={cn('ml-1.5 tabular-nums', active ? 'text-glow-700/85' : 'text-muted')}>
+                  {o.count}
+                </span>
+              )}
+            </span>
           </button>
         )
       })}

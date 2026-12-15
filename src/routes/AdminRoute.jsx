@@ -13,7 +13,7 @@ export default function AdminRoute() {
     return <Container className="grid min-h-[50vh] place-items-center"><Spinner /></Container>
   }
   if (!isLoggedIn) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (!isAdmin) {
     return (

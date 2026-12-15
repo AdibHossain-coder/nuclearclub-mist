@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { CircleHelp, EyeOff, MessageSquare, Reply, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatDate } from '@/lib/format'
@@ -145,6 +145,7 @@ function Item({ c, authorId, replies, ctx, nested = false }) {
 /** Comments, technical queries and replies. Anyone can read; members can post. */
 export default function Discussion({ articleId, authorId }) {
   const { user, isMember, isAdmin } = useAuth()
+  const location = useLocation()
   const [filter, setFilter] = useState('all')
   const query = useQuery(
     () =>
@@ -205,7 +206,7 @@ export default function Discussion({ articleId, authorId }) {
           <div className="rounded-md border border-fuel-500/40 bg-fuel-100 px-4 py-3 text-fuel-700">
             <p className="font-semibold">Join the discussion</p>
             <p className="mt-1 text-sm">
-              <Link to="/login" state={{ from: window.location.pathname }} className="font-medium underline underline-offset-4">Log in</Link>{' '}
+              <Link to="/login" state={{ from: location.pathname + location.search }} className="font-medium underline underline-offset-4">Log in</Link>{' '}
               as an MNEC member to comment, ask technical queries and reply. Anyone can read the thread.
             </p>
           </div>

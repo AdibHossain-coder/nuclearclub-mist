@@ -37,7 +37,14 @@ function MoreNews({ currentId }) {
 export default function NewsDetail() {
   const { slug } = useParams()
   const query = useQuery(
-    () => supabase.from('news').select('*').eq('slug', slug).eq('is_published', true).maybeSingle(),
+    () =>
+      supabase
+        .from('news')
+        .select('*')
+        .eq('slug', slug)
+        .eq('is_published', true)
+        .lte('published_at', new Date().toISOString())
+        .maybeSingle(),
     [slug],
   )
 

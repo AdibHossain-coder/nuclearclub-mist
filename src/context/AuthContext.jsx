@@ -118,13 +118,15 @@ export function AuthProvider({ children }) {
    * account is created with the details. The database stores them as a PENDING request that admins
    * review; the account cannot log in until it is approved.
    */
-  const signUp = useCallback(async ({ fullName, studentId, department, batch, email, password, photoFile, captchaToken }) => {
-    let photoPath
-    try {
-      photoPath = await uploadMemberPhoto(photoFile)
-    } catch (err) {
-      console.error('[MNEC] photo upload failed', err)
-      return { error: 'We could not upload your photo. Check your connection and try again.', needsConfirmation: false }
+  const signUp = useCallback(async ({ fullName, studentId, department, batch, email, password, photoFile, existingPhotoPath, captchaToken }) => {
+    let photoPath = existingPhotoPath
+    if (!photoPath) {
+      try {
+        photoPath = await uploadMemberPhoto(photoFile)
+      } catch (err) {
+        console.error('[MNEC] photo upload failed', err)
+        return { error: 'We could not upload your photo. Check your connection and try again.', needsConfirmation: false, photoPath: null }
+      }
     }
 
     const { data, error } = await supabase.auth.signUp({
@@ -142,14 +144,14 @@ export function AuthProvider({ children }) {
         },
       },
     })
-    if (error) return { error: friendlyAuthError(error), needsConfirmation: false }
+    if (error) return { error: friendlyAuthError(error), needsConfirmation: false, photoPath }
 
     // With email confirmation switched off Supabase may hand back a session: an applicant must not stay logged in.
     if (data.session) {
       await supabase.auth.signOut()
       setAccessNotice('')
     }
-    return { error: null, needsConfirmation: !data.session }
+    return { error: null, needsConfirmation: !data.session, photoPath }
   }, [])
 
   const value = useMemo(() => {

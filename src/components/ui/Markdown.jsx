@@ -6,12 +6,19 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import { cn } from '@/lib/cn'
 
-// remark-math marks equations with classes on <code>. Let exactly those through the sanitiser.
+// remark-math marks equations with classes on <code> and <span>/<div>.
+// Replace any existing className rule on `code` cleanly so duplicate rules never strip math classes.
+const baseCodeAttrs = (defaultSchema.attributes?.code ?? []).filter(
+  (attr) => !(Array.isArray(attr) && attr[0] === 'className'),
+)
+
 const schema = {
   ...defaultSchema,
   attributes: {
     ...defaultSchema.attributes,
-    code: [...(defaultSchema.attributes?.code ?? []), ['className', 'language-math', 'math-inline', 'math-display']],
+    code: [...baseCodeAttrs, ['className', /^language-./, 'math-inline', 'math-display']],
+    span: [...(defaultSchema.attributes?.span ?? []), ['className', 'math-inline', 'math-display']],
+    div: [...(defaultSchema.attributes?.div ?? []), ['className', 'math-display']],
   },
 }
 
