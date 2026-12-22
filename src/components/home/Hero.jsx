@@ -4,7 +4,6 @@ import { ArrowRight } from 'lucide-react'
 import { club } from '@/lib/club'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
-import HeroLattice from './HeroLattice'
 
 const item = (delay = 0) => ({
   initial: { opacity: 0, y: 18 },
@@ -29,9 +28,6 @@ export default function Hero() {
         transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1] }}
         className="absolute inset-0 -z-30 h-full w-full object-cover object-[72%_center]"
       />
-
-      {/* Ambient reactor-lattice neutron overlay softly blended on the right */}
-      <HeroLattice className="pointer-events-none absolute inset-y-0 right-0 -z-20 hidden h-full w-3/5 opacity-30 mix-blend-screen md:block" />
 
       {/* Layered atmospheric navy-to-Cherenkov gradient for razor-sharp readability */}
       <div
