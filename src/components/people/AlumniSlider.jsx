@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Play } from 'lucide-react'
+import Button from '@/components/ui/Button'
 import PersonTile from './PersonTile'
 
 const STEP_MS = 3600 // how long each card position stays before the row moves on by one card
@@ -32,15 +34,14 @@ const roleLine = (a) => a.job_title
 const orgLine = (a) => a.affiliation
 const metaLine = (a) => [a.batch && `Batch ${a.batch}`, a.club_role && `MNEC: ${a.club_role}`].filter(Boolean).join(' · ')
 
-/**
+/*
  * One row of alumni cards that advances by exactly one card at a time, forever.
  * The row is padded with copies of the first/last cards so it can loop without a visible jump.
  * It pauses while hovered or focused, has previous / next / pause buttons, and does not
  * auto-play for visitors who prefer reduced motion.
  */
-export default function AlumniSlider({ people }) {
+function AlumniRow({ people, perView }) {
   const n = people.length
-  const perView = usePerView()
   const reduced = usePrefersReducedMotion()
   const canSlide = n > perView
 
@@ -171,3 +172,46 @@ export default function AlumniSlider({ people }) {
 
 const ctl =
   'grid size-10 place-items-center rounded-full border border-line bg-surface text-navy-800 transition-colors hover:border-glow-500 hover:text-glow-700'
+
+const gridClass = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+
+/**
+ * "Our Alumni": the sliding row, plus a "See more" button that swaps it for the full list.
+ */
+export default function AlumniSlider({ people, onToggle }) {
+  const perView = usePerView()
+  const [expanded, setExpanded] = useState(false)
+  const hasMore = people.length > perView
+
+  const toggle = () => {
+    setExpanded((v) => !v)
+    onToggle?.(!expanded)
+  }
+
+  return (
+    <div>
+      <motion.div key={expanded ? 'all' : 'row'} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+        {expanded ? (
+          <ul id="alumni-all" className={gridClass}>
+            {people.map((a) => (
+              <li key={a.id}>
+                <PersonTile person={a} role={roleLine(a)} line={orgLine(a)} meta={metaLine(a)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <AlumniRow people={people} perView={perView} />
+        )}
+      </motion.div>
+
+      {hasMore && (
+        <div className="mt-8 flex justify-center">
+          <Button variant="outline" onClick={toggle} aria-expanded={expanded} aria-controls={expanded ? 'alumni-all' : undefined}>
+            {expanded ? 'See less' : 'See more'}
+            {expanded ? <ChevronUp className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

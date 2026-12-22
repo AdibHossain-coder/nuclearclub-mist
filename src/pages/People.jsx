@@ -11,34 +11,41 @@ import Container from '@/components/ui/Container'
 import EmptyState from '@/components/ui/EmptyState'
 import PageHeader from '@/components/ui/PageHeader'
 import QueryBoundary from '@/components/ui/QueryBoundary'
-import SectionHeading from '@/components/ui/SectionHeading'
 import Skeleton from '@/components/ui/Skeleton'
 
 const EARLIER = 'earlier'
-const cardWrap = 'w-full max-w-xs sm:w-64'
+const FIRST_YEAR = 2022 // the oldest committee on record; every year from here to now gets a tab
+const grid = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 
-/** The year a panel row belongs to: the first 4-digit year in its Term ("2026–27", "Oct 2022 – May 2023"). */
+/** The year an executive row belongs to: its Year field, else the first year in its Term, else "this year" if current. */
 function yearOf(row, currentYear) {
+  if (Number.isInteger(row.year)) return row.year
   const m = /\b(?:19|20)\d{2}\b/.exec(row.term ?? '')
   if (m) return Number(m[0])
-  return row.is_current ? currentYear : EARLIER // no term yet: current members show under the current year
+  return row.is_current ? currentYear : EARLIER
 }
 
 const meta = (p) => [p.designation, p.batch && `Batch ${p.batch}`].filter(Boolean).join(' · ')
 
-function Group({ title, people }) {
-  if (people.length === 0) return null
+function Section({ title, intro, children, headingId }) {
   return (
-    <div className="mt-10 first:mt-0">
-      <h3 className="text-center text-2xl sm:text-3xl">{title}</h3>
-      <ul className="mt-6 flex flex-wrap justify-center gap-6">
-        {people.map((p) => (
-          <li key={p.id} className={cardWrap}>
-            <PersonTile person={p} role={p.role_title} line={null} meta={meta(p)} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="py-10" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-2xl sm:text-3xl">{title}</h2>
+      {intro && <p className="mt-2 max-w-2xl text-muted">{intro}</p>}
+      <div className="mt-6">{children}</div>
+    </section>
+  )
+}
+
+function PeopleGrid({ people }) {
+  return (
+    <ul className={grid}>
+      {people.map((p) => (
+        <li key={p.id}>
+          <PersonTile person={p} role={p.role_title} meta={meta(p)} />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -53,37 +60,35 @@ function YearTabs({ years, value, onChange }) {
     refs.current[target]?.focus()
   }
   return (
-    <div className="flex justify-center">
-      <div role="tablist" aria-label="Panel year" className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1.5">
-        {years.map((y, i) => {
-          const on = y === value
-          return (
-            <button
-              key={y}
-              ref={(el) => { refs.current[y] = el }}
-              type="button"
-              role="tab"
-              id={`panel-tab-${y}`}
-              aria-selected={on}
-              aria-controls="panel-year"
-              tabIndex={on ? 0 : -1}
-              onClick={() => onChange(y)}
-              onKeyDown={(e) => onKey(e, i)}
-              className={cn(
-                'shrink-0 rounded-full px-5 py-2 text-sm font-medium transition-colors',
-                on ? 'bg-fuel-500 font-semibold text-navy-950' : 'text-muted hover:text-navy-900',
-              )}
-            >
-              {y === EARLIER ? 'Earlier' : y}
-            </button>
-          )
-        })}
-      </div>
+    <div role="tablist" aria-label="Committee year" className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1.5 sm:w-fit">
+      {years.map((y, i) => {
+        const on = y === value
+        return (
+          <button
+            key={y}
+            ref={(el) => { refs.current[y] = el }}
+            type="button"
+            role="tab"
+            id={`panel-tab-${y}`}
+            aria-selected={on}
+            aria-controls="panel-year"
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(y)}
+            onKeyDown={(e) => onKey(e, i)}
+            className={cn(
+              'shrink-0 rounded-full px-5 py-2 text-sm font-medium transition-colors',
+              on ? 'pill-on font-semibold' : 'text-muted hover:text-navy-900',
+            )}
+          >
+            {y === EARLIER ? 'Earlier' : y}
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-function PanelSection({ rows }) {
+function ExecutiveCommittee({ rows }) {
   const currentYear = new Date().getFullYear()
   const byYear = useMemo(() => {
     const map = new Map()
@@ -95,21 +100,27 @@ function PanelSection({ rows }) {
     return map
   }, [rows, currentYear])
 
+  // Newest to oldest. Every year from FIRST_YEAR to now has a tab, plus any year found in the data (e.g. 2027).
   const years = useMemo(() => {
-    const nums = [...byYear.keys()].filter((y) => y !== EARLIER).sort((a, b) => b - a)
-    return byYear.has(EARLIER) ? [...nums, EARLIER] : nums
-  }, [byYear])
+    const dataYears = [...byYear.keys()].filter((y) => y !== EARLIER)
+    const top = Math.max(currentYear, ...dataYears)
+    const bottom = Math.min(FIRST_YEAR, ...dataYears)
+    const list = []
+    for (let y = top; y >= bottom; y -= 1) list.push(y)
+    if (byYear.has(EARLIER)) list.push(EARLIER)
+    return list
+  }, [byYear, currentYear])
 
   const [picked, setPicked] = useState(null)
-  const year = years.includes(picked) ? picked : years[0]
-  const list = byYear.get(year) ?? []
-  const advisors = list.filter((r) => r.section === 'faculty_advisor')
-  const executive = list.filter((r) => r.section !== 'faculty_advisor')
+  // Open on the sitting committee (this year) when it exists, else the newest year that has people.
+  const defaultYear = byYear.has(currentYear) ? currentYear : (years.find((y) => byYear.has(y)) ?? years[0])
+  const year = years.includes(picked) ? picked : defaultYear
+  const people = byYear.get(year) ?? []
 
   return (
     <>
       <YearTabs years={years} value={year} onChange={setPicked} />
-      <div id="panel-year" role="tabpanel" aria-labelledby={`panel-tab-${year}`} className="mt-10">
+      <div id="panel-year" role="tabpanel" aria-labelledby={`panel-tab-${year}`} className="mt-8">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={year}
@@ -118,8 +129,13 @@ function PanelSection({ rows }) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
           >
-            <Group title="Faculty advisor" people={advisors} />
-            <Group title={year === EARLIER ? 'Past leadership' : 'Executive committee'} people={executive} />
+            {people.length > 0 ? (
+              <PeopleGrid people={people} />
+            ) : (
+              <EmptyState title={year === EARLIER ? 'Nobody here yet' : `The ${year} committee has not been added yet`}>
+                Check back soon.
+              </EmptyState>
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -145,26 +161,38 @@ export default function People() {
     <>
       <title>People — MNEC</title>
       <PageHeader title="People">
-        The faculty advisor and executive committees who run MNEC, and the alumni carrying its work forward.
+        The people who run MNEC, and the alumni carrying its work forward.
       </PageHeader>
 
-      <Container as="section" aria-labelledby="panel-heading" className="py-12 sm:py-16">
-        <SectionHeading id="panel-heading" title="Panel" className="mb-8">
-          Choose a year to see who led the club.
-        </SectionHeading>
+      <Container className="divide-y divide-line py-4 sm:py-8">
         <QueryBoundary
           query={panel}
-          skeleton={<div className="mx-auto grid max-w-3xl gap-5 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72" />)}</div>}
-          empty={<EmptyState title="The panel has not been published yet">Check back soon.</EmptyState>}
+          skeleton={<div className="grid gap-6 py-10 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-72" />)}</div>}
+          empty={<EmptyState className="my-10" title="The panel has not been published yet">Check back soon.</EmptyState>}
         >
-          {(rows) => <PanelSection rows={rows} />}
+          {(rows) => {
+            const advisors = rows.filter((r) => r.section === 'faculty_advisor' && r.is_current)
+            const executive = rows.filter((r) => r.section !== 'faculty_advisor')
+            return (
+              <>
+                {advisors.length > 0 && (
+                  <Section headingId="advisor-heading" title="Faculty advisor" intro="The Department of Nuclear Science and Engineering supervises the club.">
+                    <PeopleGrid people={advisors} />
+                  </Section>
+                )}
+                <Section headingId="executive-heading" title="Executive committee">
+                  <ExecutiveCommittee rows={executive} />
+                </Section>
+              </>
+            )
+          }}
         </QueryBoundary>
       </Container>
 
       <section id="alumni" aria-labelledby="alumni-heading" className="scroll-mt-24 border-t border-line bg-surface/40">
         <Container className="py-12 sm:py-16">
           <div className="mb-10 text-center">
-            <h2 id="alumni-heading" className="text-3xl sm:text-4xl">Notable Alumni</h2>
+            <h2 id="alumni-heading" className="text-3xl sm:text-4xl">Our Alumni</h2>
             <p className="mx-auto mt-2 max-w-2xl text-muted">
               MNEC alumni and where their work has taken them.
             </p>

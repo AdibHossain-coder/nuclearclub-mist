@@ -168,6 +168,7 @@ create table if not exists public.panel_members (
   designation    text,                                  -- e.g. "Lecturer, Dept. of NSE"
   batch          text,
   term           text,                                  -- e.g. "Oct 2022 – May 2023"
+  year           integer check (year between 2000 and 2100), -- committee year; decides the year tab on the People page
   photo_url      text,
   email          text,
   linkedin_url   text,
@@ -178,6 +179,9 @@ create table if not exists public.panel_members (
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()
 );
+
+-- Upgrade for databases created before the year column existed (no-op otherwise)
+alter table public.panel_members add column if not exists year integer check (year between 2000 and 2100);
 
 -- 1.8 Alumni directory
 create table if not exists public.alumni (
@@ -284,8 +288,9 @@ create index if not exists idx_activities_year           on public.activities (y
 create index if not exists idx_gallery_album_year        on public.gallery (album, year);
 create index if not exists idx_resource_files_resource   on public.resource_files (resource_id);
 create index if not exists idx_panel_order               on public.panel_members (section, display_order);
+drop index if exists public.idx_panel_role_term_seed;
 create unique index if not exists idx_panel_role_term_seed
-  on public.panel_members (section, role_title, coalesce(term, ''));
+  on public.panel_members (section, role_title, coalesce(term, ''), coalesce(year, 0));
 
 
 -- ---------------------------------------------------------------------

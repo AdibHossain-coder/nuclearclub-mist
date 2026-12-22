@@ -9,20 +9,20 @@
 -- full_name = NULL renders as "To be announced" on the Panel page.
 -- ---------------------------------------------------------------------
 insert into public.panel_members
-  (section, role_title, full_name, designation, term, is_current, display_order)
-select v.section, v.role_title, v.full_name, v.designation, v.term, v.is_current, v.display_order
+  (section, role_title, full_name, designation, term, year, is_current, display_order)
+select v.section, v.role_title, v.full_name, v.designation, v.term, v.year, v.is_current, v.display_order
 from (
   values
     ('faculty_advisor', 'Faculty Advisor / Club Moderator', null,
-       'Department of Nuclear Science and Engineering, MIST', null, true, 10),
-    ('executive', 'President',         null, null, null, true, 10),
-    ('executive', 'Vice President',    null, null, null, true, 20),
-    ('executive', 'General Secretary', null, null, null, true, 30),
-    ('executive', 'Treasurer',         null, null, null, true, 40),
+       'Department of Nuclear Science and Engineering, MIST', null, null::integer, true, 10),
+    ('executive', 'President',         null, null, null, 2026, true, 10),
+    ('executive', 'Vice President',    null, null, null, 2026, true, 20),
+    ('executive', 'General Secretary', null, null, null, 2026, true, 30),
+    ('executive', 'Treasurer',         null, null, null, 2026, true, 40),
     -- Past leadership documented in public records
     ('past_executive', 'President', 'Md Nazmul Hassan', null,
-       'Oct 2022 – May 2023', false, 10)
-) as v(section, role_title, full_name, designation, term, is_current, display_order)
+       'Oct 2022 – May 2023', 2022, false, 10)
+) as v(section, role_title, full_name, designation, term, year, is_current, display_order)
 where not exists (
   select 1
     from public.panel_members p

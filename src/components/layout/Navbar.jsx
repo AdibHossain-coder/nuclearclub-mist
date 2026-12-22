@@ -126,9 +126,7 @@ export default function Navbar() {
                   }}
                   transition={{ type: 'spring', stiffness: 390, damping: 32, mass: 0.68 }}
                   className="pointer-events-none absolute left-0 list-none rounded-md bg-glow-100/65"
-                >
-                  <span className="absolute inset-x-2.5 bottom-0.5 h-[2.5px] rounded-full bg-fuel-500" />
-                </motion.li>
+                />
               )}
 
               {navLinks.map((l) => {

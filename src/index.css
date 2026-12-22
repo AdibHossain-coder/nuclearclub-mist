@@ -143,6 +143,17 @@ html.dark {
     box-shadow: var(--shadow-hover);
   }
 
+  /* Selected state for pill tabs (year tabs): navy in light mode, cyan in dark mode */
+  .pill-on {
+    background-color: var(--color-navy-900);
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgb(10 33 56 / 0.18);
+  }
+  html.dark .pill-on {
+    background-color: var(--color-glow-500);
+    color: #051424;
+  }
+
   /* Long-form reading (news bodies, articles) */
   .reading {
     font-family: var(--font-serif);
