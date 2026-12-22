@@ -1,5 +1,4 @@
 import Hero from '@/components/home/Hero'
-import StatsBand from '@/components/home/StatsBand'
 import Overview from '@/components/home/Overview'
 import FeaturedActivities from '@/components/home/FeaturedActivities'
 import LatestNews from '@/components/home/LatestNews'
@@ -10,7 +9,6 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <StatsBand />
       <Overview />
       <FeaturedActivities />
       <LatestNews />
