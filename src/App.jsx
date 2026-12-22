@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from '@/components/layout/Layout'
 import MemberRoute from '@/routes/MemberRoute'
 import AdminRoute from '@/routes/AdminRoute'
@@ -10,8 +10,7 @@ import Home from '@/pages/Home'
 const News = lazy(() => import('@/pages/News'))
 const NewsDetail = lazy(() => import('@/pages/NewsDetail'))
 const Activities = lazy(() => import('@/pages/Activities'))
-const Panel = lazy(() => import('@/pages/Panel'))
-const Alumni = lazy(() => import('@/pages/Alumni'))
+const People = lazy(() => import('@/pages/People'))
 const About = lazy(() => import('@/pages/About'))
 const Gallery = lazy(() => import('@/pages/Gallery'))
 const Resources = lazy(() => import('@/pages/Resources'))
@@ -47,8 +46,9 @@ export default function App() {
         <Route path="news/:slug" element={<NewsDetail />} />
         <Route path="articles" element={<Articles />} />
         <Route path="articles/:slug" element={<ArticleDetail />} />
-        <Route path="panel" element={<Panel />} />
-        <Route path="alumni" element={<Alumni />} />
+        <Route path="people" element={<People />} />
+        <Route path="panel" element={<Navigate to="/people" replace />} />
+        <Route path="alumni" element={<Navigate to="/people#alumni" replace />} />
         <Route path="activities" element={<Activities />} />
         <Route path="resources" element={<Resources />} />
         <Route path="gallery" element={<Gallery />} />

@@ -18,7 +18,7 @@ const config = {
   order: [{ column: 'section', ascending: true }, { column: 'display_order', ascending: true }],
   searchKeys: ['full_name', 'role_title'],
   rowLabel: (r) => r.full_name ?? r.role_title,
-  emptyHint: 'Add the roles of your executive committee. Visitors see them on the Panel page.',
+  emptyHint: 'Add the roles of your executive committee. Visitors see them on the People page, grouped by year.',
   columns: [
     { label: 'Member', render: (r) => (
       <span className="flex items-center gap-3">
@@ -36,7 +36,7 @@ const config = {
     { name: 'full_name', label: 'Name', type: 'text', maxLength: 120, hint: 'Empty = “To be announced”.' },
     { name: 'designation', label: 'Designation', type: 'text', maxLength: 150, hint: 'e.g. Lecturer, Dept. of NSE' },
     { name: 'batch', label: 'Batch', type: 'text', maxLength: 30 },
-    { name: 'term', label: 'Term', type: 'text', maxLength: 60, hint: 'e.g. 2026–27' },
+    { name: 'term', label: 'Term', type: 'text', maxLength: 60, hint: 'Start with the year, e.g. 2026–27. The People page groups panel members by this year.' },
     { name: 'email', label: 'Email', type: 'email' },
     { name: 'linkedin_url', label: 'LinkedIn link', type: 'url' },
     { name: 'facebook_url', label: 'Facebook link', type: 'url' },

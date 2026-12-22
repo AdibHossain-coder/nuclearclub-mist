@@ -6,7 +6,7 @@ const config = {
   singular: 'alumnus',
   plural: 'alumni',
   title: 'Alumni',
-  description: 'Notable MNEC alumni shown in the public directory.',
+  description: 'Notable MNEC alumni, shown in the sliding row at the bottom of the People page.',
   table: 'alumni',
   order: [{ column: 'display_order', ascending: true }, { column: 'full_name', ascending: true }],
   searchKeys: ['full_name', 'job_title', 'affiliation', 'batch'],
