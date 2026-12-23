@@ -29,7 +29,7 @@ function Stat({ label, value, to, urgent }) {
   return (
     <Link
       to={to}
-      className="rounded-lg border border-line bg-white p-5 transition-shadow hover:shadow-lift"
+      className="rounded-lg border border-line bg-surface p-5 transition-shadow hover:shadow-lift"
     >
       <p className={`text-4xl font-semibold tabular-nums ${urgent && value > 0 ? 'text-fuel-700' : ''}`}>{value}</p>
       <p className="mt-1 text-sm text-muted">{label}</p>

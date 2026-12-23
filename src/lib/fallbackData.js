@@ -154,7 +154,7 @@ const DB = {
     {
       id: 'demo-pm-6',
       year: 2022,
-      section: 'past_executive',
+      section: 'executive',
       role_title: 'President',
       full_name: 'Md Nazmul Hassan',
       term: 'Oct 2022 – May 2023',

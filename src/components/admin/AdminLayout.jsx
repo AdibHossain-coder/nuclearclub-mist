@@ -30,7 +30,7 @@ const groups = [
 const linkClass = ({ isActive }) =>
   cn(
     'flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium',
-    isActive ? 'bg-navy-900 text-white' : 'text-navy-800 hover:bg-navy-100',
+    isActive ? 'bg-fill text-on-fill' : 'text-navy-800 hover:bg-navy-100',
   )
 
 export const adminNav = groups

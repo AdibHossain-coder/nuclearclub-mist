@@ -5,7 +5,6 @@ import CrudPage from '@/components/admin/CrudPage'
 const SECTIONS = [
   { value: 'faculty_advisor', label: 'Faculty advisor' },
   { value: 'executive', label: 'Executive committee' },
-  { value: 'past_executive', label: 'Past leadership' },
 ]
 const labelOf = (v) => SECTIONS.find((s) => s.value === v)?.label ?? v
 

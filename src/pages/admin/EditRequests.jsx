@@ -39,7 +39,7 @@ function RequestCard({ req, onDone }) {
   }
 
   return (
-    <li className="rounded-lg border border-line bg-white p-5">
+    <li className="rounded-lg border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <MemberAvatar path={m?.photo_path} name={m?.full_name} className="size-12" />

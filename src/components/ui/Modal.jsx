@@ -24,7 +24,7 @@ function Dialog({ title, onClose, children, wide }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cn('max-h-[90dvh] w-full overflow-y-auto rounded-lg bg-white shadow-lift', wide ? 'max-w-4xl' : 'max-w-lg')}
+        className={cn('max-h-[90dvh] w-full overflow-y-auto rounded-lg bg-surface shadow-lift', wide ? 'max-w-4xl' : 'max-w-lg')}
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <h2 id={titleId} className="text-lg">{title}</h2>

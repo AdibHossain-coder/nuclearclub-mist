@@ -64,7 +64,7 @@ function ReviewPanel({ id, onChanged, onClose }) {
     >
       {(a) => (
         <div>
-          <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-6 border-b border-line bg-white px-5 py-3">
+          <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-6 border-b border-line bg-surface px-5 py-3">
             {mode === 'idle' && (
               <div className="flex flex-wrap items-center gap-2">
                 {a.status !== 'approved' && (

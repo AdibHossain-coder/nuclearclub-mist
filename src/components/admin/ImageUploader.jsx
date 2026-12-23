@@ -36,7 +36,7 @@ export default function ImageUploader({ value, onChange, onUploaded, folder, buc
   return (
     <div>
       {value ? (
-        <div className="overflow-hidden rounded-md border border-line bg-white">
+        <div className="overflow-hidden rounded-md border border-line bg-surface">
           <img src={value} alt={`Current ${label}`} className={`${aspect} w-full object-cover`} />
           <div className="flex gap-2 p-2.5">
             <Button size="sm" variant="outline" onClick={() => input.current?.click()} disabled={busy}>
@@ -50,7 +50,7 @@ export default function ImageUploader({ value, onChange, onUploaded, folder, buc
           type="button"
           onClick={() => input.current?.click()}
           disabled={busy}
-          className="flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed border-navy-300 bg-white/60 px-4 py-6 text-sm text-muted hover:border-navy-900/50 disabled:opacity-60"
+          className="flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed border-navy-300 bg-surface/60 px-4 py-6 text-sm text-muted hover:border-navy-900/50 disabled:opacity-60"
         >
           {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <ImagePlus className="size-5" aria-hidden="true" />}
           <span className="font-medium text-navy-900">{busy ? 'Uploading…' : `Add ${label}`}</span>

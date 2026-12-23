@@ -76,7 +76,7 @@ export default function GalleryBulkUpload({ rows, onDone }) {
 
   const busy = progress != null
   return (
-    <form onSubmit={submit} noValidate className="mb-10 rounded-lg border border-line bg-white p-5 sm:p-6">
+    <form onSubmit={submit} noValidate className="mb-10 rounded-lg border border-line bg-surface p-5 sm:p-6">
       <h2 className="text-xl">Upload several photos</h2>
       <p className="mt-1 text-sm text-muted">Pick an album and year, then choose up to {MAX_FILES} photos (5 MB each). For one photo with a caption, use “New photo”.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_8rem]">

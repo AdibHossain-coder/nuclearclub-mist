@@ -19,8 +19,8 @@ from (
     ('executive', 'Vice President',    null, null, null, 2026, true, 20),
     ('executive', 'General Secretary', null, null, null, 2026, true, 30),
     ('executive', 'Treasurer',         null, null, null, 2026, true, 40),
-    -- Past leadership documented in public records
-    ('past_executive', 'President', 'Md Nazmul Hassan', null,
+    -- Earlier committee documented in public records (shown under its year tab)
+    ('executive', 'President', 'Md Nazmul Hassan', null,
        'Oct 2022 – May 2023', 2022, false, 10)
 ) as v(section, role_title, full_name, designation, term, year, is_current, display_order)
 where not exists (

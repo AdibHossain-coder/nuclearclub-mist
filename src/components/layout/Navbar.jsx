@@ -80,7 +80,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md transition-colors duration-250 supports-[backdrop-filter]:bg-white/82">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-md transition-colors duration-250 supports-[backdrop-filter]:bg-surface/82">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
           <Link to="/" aria-label="MNEC home" className="shrink-0 text-navy-900">
             <Logo emblem />
@@ -145,7 +145,7 @@ export default function Navbar() {
                       onMouseEnter={() => onTabEnter(l.to)}
                       className={cn(
                         'relative block px-2.5 py-2 text-[0.8125rem] font-medium transition-colors duration-200 xl:px-3 xl:text-sm',
-                        isActive ? 'font-semibold text-navy-950' : 'text-navy-800/80 hover:text-navy-950',
+                        isActive ? 'font-semibold text-navy-900' : 'text-navy-800/80 hover:text-navy-900',
                       )}
                     >
                       {l.label}

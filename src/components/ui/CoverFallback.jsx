@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 export default function CoverFallback({ className }) {
   const id = useId()
   return (
-    <div className={cn('relative overflow-hidden bg-navy-900', className)} aria-hidden="true">
+    <div className={cn('on-dark relative overflow-hidden bg-navy-900', className)} aria-hidden="true">
       <svg className="absolute inset-0 size-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <pattern id={id} width="34.64" height="60" patternUnits="userSpaceOnUse" patternTransform="scale(0.7)">

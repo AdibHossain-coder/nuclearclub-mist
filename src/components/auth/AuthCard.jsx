@@ -7,7 +7,7 @@ export default function AuthCard({ title, intro, children, footer, wide = false 
       <div className={`mx-auto ${wide ? 'max-w-xl' : 'max-w-md'}`}>
         <h1 className="text-3xl sm:text-4xl">{title}</h1>
         {intro && <p className="mt-3 text-muted">{intro}</p>}
-        <div className="mt-8 rounded-lg border border-line bg-white p-6 sm:p-8">{children}</div>
+        <div className="mt-8 rounded-lg border border-line bg-surface p-6 sm:p-8">{children}</div>
         {footer && <div className="mt-6 text-sm text-muted">{footer}</div>}
       </div>
     </Container>

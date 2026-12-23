@@ -22,7 +22,7 @@ export default function Dashboard() {
   return (
     <>
       <title>Dashboard — MNEC</title>
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-surface">
         <Container className="flex flex-wrap items-center justify-between gap-6 py-10 sm:py-12">
           <div className="flex items-center gap-5">
             <MemberAvatar path={profile?.photo_path} name={profile?.full_name} className="size-20" />

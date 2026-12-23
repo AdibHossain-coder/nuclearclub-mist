@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn'
 /** Horizontally scrollable table shell used by admin lists. */
 export function Table({ children, caption }) {
   return (
-    <div className="relative overflow-x-auto rounded-lg border border-line bg-white">
+    <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
       <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}

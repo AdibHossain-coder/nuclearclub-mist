@@ -45,7 +45,7 @@ function Composer({ placeholder, submitLabel, onSubmit, onCancel, autoFocus, kin
               key={value}
               className={cn(
                 'inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-glow-700',
-                kind === value ? 'border-navy-900 bg-navy-900 text-white' : 'border-navy-900/20 bg-white',
+                kind === value ? 'border-fill bg-fill text-on-fill' : 'border-navy-900/20 bg-surface',
               )}
             >
               <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} className="sr-only" />

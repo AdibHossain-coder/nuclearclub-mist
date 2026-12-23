@@ -96,7 +96,7 @@ export default function ResourceFilesEditor({ resourceId }) {
         ) : files.length === 0 ? (
           <p className="text-sm text-muted">Nothing attached yet.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-md border border-line bg-white">
+          <ul className="divide-y divide-line rounded-md border border-line bg-surface">
             {files.map((f) => {
               const Icon = KIND_ICON[f.kind] ?? FileText
               return (
@@ -132,7 +132,7 @@ export default function ResourceFilesEditor({ resourceId }) {
         </Field>
         {source === 'upload' ? (
           <Field label="File" hint={`PDF, Word, PowerPoint, Excel, ZIP or MP4, up to ${MAX_MB} MB.`} className="sm:col-span-2">
-            {(p) => <input {...p} ref={picker} type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-navy-900 file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-white" />}
+            {(p) => <input {...p} ref={picker} type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-fill file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-on-fill" />}
           </Field>
         ) : (
           <>

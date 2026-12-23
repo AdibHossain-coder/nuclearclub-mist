@@ -162,7 +162,7 @@ create table if not exists public.article_comments (
 --     role exists but nobody has been added yet (UI shows "To be announced").
 create table if not exists public.panel_members (
   id             uuid primary key default gen_random_uuid(),
-  section        text not null check (section in ('faculty_advisor','executive','past_executive')),
+  section        text not null check (section in ('faculty_advisor','executive')),
   role_title     text not null,
   full_name      text,
   designation    text,                                  -- e.g. "Lecturer, Dept. of NSE"
@@ -182,6 +182,11 @@ create table if not exists public.panel_members (
 
 -- Upgrade for databases created before the year column existed (no-op otherwise)
 alter table public.panel_members add column if not exists year integer check (year between 2000 and 2100);
+
+-- "Past leadership" no longer exists: earlier committees are ordinary executive rows under their year.
+update public.panel_members set section = 'executive' where section = 'past_executive';
+alter table public.panel_members drop constraint if exists panel_members_section_check;
+alter table public.panel_members add constraint panel_members_section_check check (section in ('faculty_advisor','executive'));
 
 -- 1.8 Alumni directory
 create table if not exists public.alumni (

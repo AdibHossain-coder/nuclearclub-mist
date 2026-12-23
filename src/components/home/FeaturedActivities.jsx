@@ -39,7 +39,7 @@ export default function FeaturedActivities() {
   const showControls = !(edge.start && edge.end)
 
   return (
-    <section className="border-y border-line bg-white py-20 sm:py-24" aria-labelledby="featured-activities">
+    <section className="border-y border-line bg-surface py-20 sm:py-24" aria-labelledby="featured-activities">
       <Container>
         <SectionHeading
           id="featured-activities"

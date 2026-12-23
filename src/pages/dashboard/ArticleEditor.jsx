@@ -209,7 +209,7 @@ function EditorForm({ initial, articleId, feedback }) {
       <div>
         <p className="mb-1.5 text-sm font-medium">Cover image <span className="font-normal text-muted">(optional)</span></p>
         {values.cover ? (
-          <div className="overflow-hidden rounded-md border border-line bg-white">
+          <div className="overflow-hidden rounded-md border border-line bg-surface">
             <img src={values.cover} alt="Cover preview" className="aspect-[16/7] w-full object-cover" />
             <div className="flex gap-2 p-3">
               <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()} disabled={uploading}>Replace image</Button>
@@ -221,7 +221,7 @@ function EditorForm({ initial, articleId, feedback }) {
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
-            className="flex w-full flex-col items-center gap-2 rounded-md border border-dashed border-navy-300 bg-white/60 px-4 py-8 text-muted hover:border-navy-900/50 disabled:opacity-60"
+            className="flex w-full flex-col items-center gap-2 rounded-md border border-dashed border-navy-300 bg-surface/60 px-4 py-8 text-muted hover:border-navy-900/50 disabled:opacity-60"
           >
             {uploading ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <ImagePlus className="size-6" aria-hidden="true" />}
             <span className="font-medium text-navy-900">{uploading ? 'Uploading…' : 'Add a cover image'}</span>

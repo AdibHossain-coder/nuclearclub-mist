@@ -6,7 +6,7 @@ const tones = {
   fuel: 'bg-fuel-100 text-fuel-700',
   ok: 'bg-ok-100 text-ok-700',
   danger: 'bg-danger-100 text-danger-700',
-  dark: 'bg-navy-900 text-white',
+  dark: 'bg-fill text-on-fill',
 }
 
 export default function Badge({ tone = 'neutral', className, children }) {

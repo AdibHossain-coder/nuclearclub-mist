@@ -232,7 +232,7 @@ export default function Profile() {
   return (
     <>
       <title>My profile — MNEC</title>
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-surface">
         <Container className="py-10 sm:py-12">
           <Link to="/dashboard" className="text-sm font-medium text-glow-700 hover:text-navy-900">Back to dashboard</Link>
           <div className="mt-5 flex flex-wrap items-center gap-5">

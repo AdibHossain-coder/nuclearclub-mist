@@ -115,7 +115,7 @@ export default function MyArticles() {
         }
       >
         {(rows) => (
-          <ul className="rounded-lg border border-line bg-white px-5">
+          <ul className="rounded-lg border border-line bg-surface px-5">
             {rows.map((a) => <Row key={a.id} article={a} onDelete={setToDelete} />)}
           </ul>
         )}

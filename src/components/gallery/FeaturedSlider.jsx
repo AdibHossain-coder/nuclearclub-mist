@@ -10,7 +10,7 @@ export default function FeaturedSlider({ photos, onOpen }) {
       navigation
       pagination={{ clickable: true }}
       a11y={{ containerMessage: 'Featured photos' }}
-      className="overflow-hidden rounded-lg bg-navy-900"
+      className="on-dark overflow-hidden rounded-lg bg-navy-900"
     >
       {photos.map((p, i) => (
         <SwiperSlide key={p.id}>

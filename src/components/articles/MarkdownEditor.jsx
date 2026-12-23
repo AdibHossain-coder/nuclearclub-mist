@@ -53,14 +53,14 @@ export default function MarkdownEditor({ id, value, onChange, describedBy, inval
                 aria-label={t[0]}
                 tabIndex={tab === 'preview' ? -1 : 0}
                 onClick={() => apply(t)}
-                className="grid size-9 place-items-center rounded text-navy-800 hover:bg-white"
+                className="grid size-9 place-items-center rounded text-navy-800 hover:bg-surface"
               >
                 <Icon className="size-[1.05rem]" />
               </button>
             )
           })}
         </div>
-        <div role="tablist" aria-label="Editor mode" className="flex rounded-md bg-white p-0.5 text-sm font-medium">
+        <div role="tablist" aria-label="Editor mode" className="flex rounded-md bg-surface p-0.5 text-sm font-medium">
           {['write', 'preview'].map((t) => (
             <button
               key={t}
@@ -68,7 +68,7 @@ export default function MarkdownEditor({ id, value, onChange, describedBy, inval
               role="tab"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={cn('rounded px-3 py-1.5 capitalize', tab === t ? 'bg-navy-900 text-white' : 'text-navy-800 hover:bg-navy-100')}
+              className={cn('rounded px-3 py-1.5 capitalize', tab === t ? 'bg-fill text-on-fill' : 'text-navy-800 hover:bg-navy-100')}
             >
               {t}
             </button>
@@ -89,7 +89,7 @@ export default function MarkdownEditor({ id, value, onChange, describedBy, inval
           className={cn(controlClass, 'rounded-t-none py-3 font-mono text-sm leading-relaxed', minHeight)}
         />
       ) : (
-        <div className={cn('rounded-b-md border border-navy-900/25 bg-white p-5', minHeight)}>
+        <div className={cn('rounded-b-md border border-navy-900/25 bg-surface p-5', minHeight)}>
           {value.trim() ? <Markdown>{value}</Markdown> : <p className="text-muted">Nothing to preview yet.</p>}
         </div>
       )}

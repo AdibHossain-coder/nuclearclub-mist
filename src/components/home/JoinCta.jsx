@@ -12,7 +12,7 @@ const steps = [
 
 export default function JoinCta() {
   return (
-    <section className="border-y border-line bg-white py-20 sm:py-24" aria-labelledby="join">
+    <section className="border-y border-line bg-surface py-20 sm:py-24" aria-labelledby="join">
       <Container className="grid gap-12 lg:grid-cols-2 lg:gap-20">
         <Reveal>
           <h2 id="join" className="text-3xl sm:text-4xl">Why join MNEC</h2>

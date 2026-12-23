@@ -29,6 +29,7 @@ export default function Hero() {
         className="absolute inset-0 -z-30 h-full w-full object-cover object-[72%_center]"
       />
 
+
       {/* Layered atmospheric navy-to-Cherenkov gradient for razor-sharp readability */}
       <div
         aria-hidden="true"

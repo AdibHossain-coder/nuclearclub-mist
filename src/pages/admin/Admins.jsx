@@ -67,7 +67,7 @@ export default function Admins() {
   return (
     <AdminPage title="Admins" description="Admins review membership requests and manage the site's content. Only the super admin can add or remove admins.">
       {isSuperAdmin ? (
-        <form onSubmit={add} noValidate className="mb-10 rounded-lg border border-line bg-white p-5 sm:p-6">
+        <form onSubmit={add} noValidate className="mb-10 rounded-lg border border-line bg-surface p-5 sm:p-6">
           <h2 className="text-xl">Add an admin</h2>
           <p className="mt-1 text-sm text-muted">
             Enter their email. If they already have an account they become an admin straight away; if not, they become one
@@ -117,7 +117,7 @@ export default function Admins() {
             {invites.length > 0 && (
               <>
                 <h2 className="mt-10 text-xl">Invited, not registered yet</h2>
-                <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white">
+                <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-surface">
                   {invites.map((i) => (
                     <li key={i.email} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                       <span><span className="font-medium">{i.email}</span> <span className="text-muted">· invited {formatDate(i.created_at)}</span></span>
