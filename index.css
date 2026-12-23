@@ -1,0 +1,236 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   MNEC design tokens (Tailwind 4 @theme)
+   navy   – deep reactor vessel / ink     glow – Cherenkov cyan
+   paper  – cool architectural paper      fuel – nuclear fuel gold
+   ------------------------------------------------------------------ */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+
+  --color-navy-950: #051424;
+  --color-navy-900: #0a2138;
+  --color-navy-800: #123152;
+  --color-navy-700: #1b4775;
+  --color-navy-600: #295c8f;
+  --color-navy-300: #8ca6c2;
+  --color-navy-100: #e1eaf3;
+
+  --color-paper: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-line: #d8e2ed;
+  --color-muted: #4b5d71;
+
+  --color-glow-100: #dff5fc;
+  --color-glow-500: #16b7db;
+  --color-glow-700: #08728c;
+
+  --color-fuel-100: #fdf0d8;
+  --color-fuel-500: #e59f35;
+  --color-fuel-700: #915608;
+
+  --color-danger-100: #fde8e8;
+  --color-danger-700: #a82020;
+  --color-ok-100: #def3e6;
+  --color-ok-700: #166a3b;
+
+  /* Solid fills (primary buttons, active tabs/chips). Navy with white text in light mode; cyan with deep-navy text in dark mode. */
+  --color-fill: #0a2138;
+  --color-fill-hover: #1b4775;
+  --color-on-fill: #ffffff;
+  --color-danger-fill: #a82020;   /* destructive buttons, white text */
+
+  --shadow-lift: 0 1px 3px rgb(10 33 56 / 0.05), 0 10px 26px -12px rgb(10 33 56 / 0.18);
+  --shadow-hover: 0 4px 12px rgb(10 33 56 / 0.07), 0 20px 38px -14px rgb(10 33 56 / 0.22);
+}
+
+/* ------------------------------------------------------------------
+   Dark theme — its own palette, not an inverted copy of the light one.
+   The navy scale is flipped so that every existing navy text, border and hover
+   class reads correctly on dark surfaces. navy-950 stays deep in both themes
+   (hero and footer backgrounds, text on bright buttons).
+   Contrast (WCAG): body text 14.9:1, muted 7.5:1, links 8.2:1, buttons 10.3:1.
+   ------------------------------------------------------------------ */
+html.dark {
+  color-scheme: dark;
+
+  --color-paper: #07121f;      /* page */
+  --color-surface: #0f2033;    /* cards, inputs, header */
+  --color-line: #2a4361;
+  --color-muted: #9bb2ca;
+
+  --color-navy-900: #eef4fb;   /* strong text / rules */
+  --color-navy-800: #d3e0ee;   /* body text */
+  --color-navy-700: #a9c0d8;
+  --color-navy-600: #8aa8c6;
+  --color-navy-300: #7b97b6;
+  --color-navy-100: #172c46;   /* raised tint: hover, chips, avatars */
+
+  --color-glow-100: rgba(34, 211, 238, 0.14);
+  --color-glow-500: #22d3ee;
+  --color-glow-700: #4cc3f5;   /* link / accent text */
+
+  --color-fuel-100: rgba(245, 176, 65, 0.14);
+  --color-fuel-500: #f5b041;
+  --color-fuel-700: #fbd36b;
+
+  --color-danger-100: rgba(251, 113, 133, 0.14);
+  --color-danger-700: #ff8a9b;
+  --color-ok-100: rgba(52, 211, 153, 0.14);
+  --color-ok-700: #4ade9c;
+
+  --color-fill: #22d3ee;
+  --color-fill-hover: #67e8f9;
+  --color-on-fill: #051424;
+  --color-danger-fill: #c8203f;
+
+  --shadow-lift: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
+  --shadow-hover: 0 20px 42px -12px rgba(0, 0, 0, 0.75), 0 0 24px -8px rgba(34, 211, 238, 0.2);
+}
+
+/* Sections that are dark in BOTH themes (hero, footer, About band, photo covers) keep the light-theme
+   palette inside them, so their text and accents look the same whichever theme is on. */
+.on-dark {
+  --color-paper: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-line: #d8e2ed;
+  --color-muted: #4b5d71;
+  --color-navy-900: #0a2138;
+  --color-navy-800: #123152;
+  --color-navy-700: #1b4775;
+  --color-navy-600: #295c8f;
+  --color-navy-300: #8ca6c2;
+  --color-navy-100: #e1eaf3;
+  --color-glow-100: #dff5fc;
+  --color-glow-500: #16b7db;
+  --color-glow-700: #08728c;
+  --color-fuel-100: #fdf0d8;
+  --color-fuel-500: #e59f35;
+  --color-fuel-700: #915608;
+  --color-fill: #0a2138;
+  --color-fill-hover: #1b4775;
+  --color-on-fill: #ffffff;
+  --color-danger-fill: #a82020;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-navy-900);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.28s ease, color 0.28s ease;
+  }
+  h1, h2, h3, h4 {
+    font-weight: 600;
+    letter-spacing: -0.018em;
+    line-height: 1.14;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-glow-100); color: var(--color-navy-950); }
+  html.dark ::selection { background: rgba(34, 211, 238, 0.32); color: #ffffff; }
+
+  :focus-visible {
+    outline: 2px solid var(--color-glow-700);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .on-dark :focus-visible { outline-color: #22d3ee; }
+}
+
+@layer components {
+  /* Smooth, refined card elevation — zero cursor tilt */
+  .card-interactive {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 0.625rem;
+    box-shadow: 0 1px 2px rgb(10 33 56 / 0.03);
+    transition:
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.28s ease;
+  }
+  .card-interactive:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--color-glow-500) 45%, var(--color-line));
+    box-shadow: var(--shadow-hover);
+  }
+
+  /* Selected state for pill tabs (year tabs) */
+  .pill-on {
+    background-color: var(--color-fill);
+    color: var(--color-on-fill);
+    box-shadow: 0 1px 2px rgb(10 33 56 / 0.18);
+  }
+
+  /* Long-form reading (news bodies, articles) */
+  .reading {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.76;
+    max-width: 68ch;
+  }
+  .reading > * + * { margin-top: 1.1em; }
+  .reading h2 { font-family: var(--font-sans); font-size: 1.5rem; margin-top: 2em; }
+  .reading h3 { font-family: var(--font-sans); font-size: 1.2rem; margin-top: 1.6em; }
+  .reading a { color: var(--color-glow-700); text-decoration: underline; text-underline-offset: 3px; }
+  .reading ul { list-style: disc; padding-left: 1.4em; }
+  .reading ol { list-style: decimal; padding-left: 1.4em; }
+  .reading blockquote {
+    border-left: 3px solid var(--color-fuel-500);
+    padding-left: 1rem;
+    color: var(--color-muted);
+    font-style: italic;
+  }
+  .reading code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+    background: var(--color-navy-100);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+  .reading pre {
+    background: #0a2138;
+    color: #e8eef5;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    padding: 1rem;
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  .reading pre code { background: none; padding: 0; color: inherit; }
+  .reading img { max-width: 100%; border-radius: 8px; }
+  .reading table { width: 100%; border-collapse: collapse; font-family: var(--font-sans); font-size: 0.95rem; }
+  .reading th, .reading td { border: 1px solid var(--color-line); padding: 0.55rem 0.75rem; text-align: left; }
+  .reading th { background: var(--color-navy-100); }
+}
+
+/* ---- Home hero motion (reactor lattice) ---------------------------------- */
+@keyframes cell-pulse {
+  0%, 100% { opacity: 0.06; }
+  50% { opacity: 0.52; }
+}
+@keyframes track-run {
+  from { stroke-dashoffset: 420; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---- Swiper theme (gallery slider) --------------------------------------- */
+.swiper {
+  --swiper-navigation-color: #fff;
+  --swiper-navigation-size: 22px;
+  --swiper-pagination-color: #e59f35;
+  --swiper-pagination-bullet-inactive-color: #fff;
+  --swiper-pagination-bullet-inactive-opacity: 0.55;
+}
+
+/* Equations: long display equations scroll instead of widening the page */
+.reading .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
+.reading .katex { font-size: 1.08em; }
