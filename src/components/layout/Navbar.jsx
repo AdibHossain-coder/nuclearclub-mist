@@ -19,6 +19,7 @@ export default function Navbar() {
   const { isLoggedIn, isAdmin, loading, signOut } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const { pathname } = useLocation()
 
   // Measured positions for butter-smooth spring-gliding active & hover tab indicators
@@ -51,6 +52,13 @@ export default function Navbar() {
     return () => window.removeEventListener('resize', syncActiveBox)
   }, [syncActiveBox, pathname])
 
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 4)
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
+
   function onTabEnter(to) {
     const el = tabRefs.current[to]
     if (!el) return
@@ -80,7 +88,12 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-md transition-colors duration-250 supports-[backdrop-filter]:bg-surface/82">
+      <header
+        className={cn(
+          'sticky top-0 z-40 border-b border-line bg-surface transition-[box-shadow,background-color] duration-250',
+          scrolled && 'shadow-[0_8px_24px_-14px_rgb(10_33_56/0.35)]',
+        )}
+      >
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
           <Link to="/" aria-label="MNEC home" className="shrink-0 text-navy-900">
             <Logo emblem />
