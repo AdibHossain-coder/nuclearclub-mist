@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { club } from '@/lib/club'
+import { cn } from '@/lib/cn'
+import { useTheme } from '@/context/ThemeContext'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
 
@@ -12,14 +14,20 @@ const item = (delay = 0) => ({
 })
 
 export default function Hero() {
+  // Night photo + dark overlays in dark mode, daylight photo + blue overlays in light mode.
+  const { theme } = useTheme()
+  const dark = theme === 'dark'
+  const photo = dark ? { file: 'hero-plant.webp', w: 1472, h: 832 } : { file: 'hero-plant-day.webp', w: 2000, h: 857 }
+
   return (
     <section className="on-dark relative isolate overflow-hidden bg-navy-950 text-white">
       {/* Slow, cinematic image settle */}
       <motion.img
-        src={`${import.meta.env.BASE_URL}images/hero-plant.webp`}
+        key={photo.file}
+        src={`${import.meta.env.BASE_URL}images/${photo.file}`}
         alt=""
-        width="1472"
-        height="832"
+        width={photo.w}
+        height={photo.h}
         fetchPriority="high"
         decoding="async"
         aria-hidden="true"
@@ -29,15 +37,22 @@ export default function Hero() {
         className="absolute inset-0 -z-30 h-full w-full object-cover object-[72%_center]"
       />
 
-
-      {/* Layered atmospheric navy-to-Cherenkov gradient for razor-sharp readability */}
+      {/* Readability scrims: near-black navy over the night photo, clear deep blue over the daylight photo */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-navy-950/72 md:bg-gradient-to-r md:from-navy-950/95 md:via-navy-950/72 md:to-navy-950/20"
+        className={cn(
+          'absolute inset-0 -z-10',
+          dark
+            ? 'bg-navy-950/72 md:bg-gradient-to-r md:from-navy-950/95 md:via-navy-950/72 md:to-navy-950/20'
+            : 'bg-navy-900/70 md:bg-transparent md:bg-[linear-gradient(90deg,rgb(10_33_56/0.9)_0%,rgb(10_33_56/0.66)_36%,rgb(10_33_56/0.16)_66%,rgb(10_33_56/0)_100%)]',
+        )}
       />
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 -z-10 h-28 bg-gradient-to-t from-navy-950 via-navy-950/60 to-transparent"
+        className={cn(
+          'absolute inset-x-0 bottom-0 -z-10 bg-gradient-to-t to-transparent',
+          dark ? 'h-28 from-navy-950 via-navy-950/60' : 'h-16 from-navy-900/30',
+        )}
       />
 
       <Container className="py-20 sm:py-28 lg:py-36">
@@ -59,7 +74,7 @@ export default function Hero() {
           {club.tagline}
         </motion.p>
 
-        <motion.p {...item(0.31)} className="mt-4 max-w-xl leading-relaxed text-navy-300">
+        <motion.p {...item(0.31)} className={cn('mt-4 max-w-xl leading-relaxed', dark ? 'text-navy-300' : 'text-slate-100')}>
           The student-led academic and professional society of the {club.department} at {club.host}.
         </motion.p>
 
@@ -72,13 +87,13 @@ export default function Hero() {
             to="/activities"
             variant="outline"
             size="lg"
-            className="border-white/30 bg-white/5 text-white backdrop-blur-xs hover:border-white hover:bg-white/14 hover:text-white"
+            className={cn('text-white backdrop-blur-xs hover:border-white hover:bg-white/14 hover:text-white', dark ? 'border-white/30 bg-white/5' : 'border-white/60 bg-white/10')}
           >
             See our activities
           </Button>
         </motion.div>
 
-        <motion.p {...item(0.46)} className="mt-6 text-sm text-navy-300">
+        <motion.p {...item(0.46)} className={cn('mt-6 text-sm', dark ? 'text-navy-300' : 'text-slate-100')}>
           Already an approved member?{' '}
           <Link
             to="/login"

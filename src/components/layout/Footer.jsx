@@ -12,7 +12,7 @@ const external = [
 
 export default function Footer() {
   return (
-    <footer className="on-dark mt-24 border-t border-white/10 bg-navy-950 text-slate-100">
+    <footer className="on-dark border-t border-white/10 bg-navy-950 text-slate-100">
       <Container className="grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Link to="/" aria-label="MNEC home" className="text-white"><Logo emblem onDark /></Link>

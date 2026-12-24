@@ -28,7 +28,6 @@ const config = {
     { label: 'Section', render: (r) => labelOf(r.section) },
     { label: 'Year', render: (r) => <span className="text-muted">{r.year ?? '—'}</span> },
     { label: 'Term', render: (r) => <span className="text-muted">{r.term ?? '—'}</span> },
-    { label: 'Status', render: (r) => (r.is_current ? <Badge tone="ok">Current</Badge> : <Badge tone="neutral">Past</Badge>) },
   ],
   // The year decides which tab an executive member appears under, so executive members need one.
   validate: (v) => (v.section !== 'faculty_advisor' && String(v.year ?? '').trim() === '' ? { year: 'Year is required for executive committee members.' } : {}),
@@ -46,7 +45,6 @@ const config = {
     { name: 'display_order', label: 'Display order', type: 'number', required: true, min: 0, max: 9999, default: 100, hint: 'Smaller numbers appear first.' },
     { name: 'bio', label: 'Short bio', type: 'textarea', maxLength: 500 },
     { name: 'photo_url', label: 'Photo', type: 'image', folder: 'panel', aspect: 'aspect-square', imageLabel: 'photo', maxMB: 3 },
-    { name: 'is_current', label: 'Current member', type: 'checkbox', default: true, hint: 'Untick for past leadership.' },
   ],
 }
 

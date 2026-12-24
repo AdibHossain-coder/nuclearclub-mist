@@ -171,7 +171,7 @@ export default function People() {
           empty={<EmptyState className="my-10" title="The panel has not been published yet">Check back soon.</EmptyState>}
         >
           {(rows) => {
-            const advisors = rows.filter((r) => r.section === 'faculty_advisor' && r.is_current)
+            const advisors = rows.filter((r) => r.section === 'faculty_advisor')
             const executive = rows.filter((r) => r.section !== 'faculty_advisor')
             return (
               <>

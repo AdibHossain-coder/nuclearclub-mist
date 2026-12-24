@@ -7,7 +7,7 @@ const base =
 
 const variants = {
   primary: 'bg-fill text-on-fill shadow-xs hover:bg-fill-hover hover:shadow-md',
-  accent: 'bg-fuel-500 text-navy-950 font-semibold shadow-xs hover:bg-[#f0ae4c] hover:shadow-md',
+  accent: 'bg-fuel-500 text-navy-950 font-semibold shadow-xs hover:brightness-110 hover:shadow-md',
   outline: 'border border-navy-900/22 bg-transparent text-navy-900 hover:border-navy-900 hover:bg-navy-900/5',
   ghost: 'text-navy-900 hover:bg-navy-900/8',
   light: 'bg-white text-navy-950 hover:bg-navy-100',
