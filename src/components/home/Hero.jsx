@@ -37,21 +37,22 @@ export default function Hero() {
         className="absolute inset-0 -z-30 h-full w-full object-cover object-[72%_center]"
       />
 
-      {/* Readability scrims: near-black navy over the night photo, clear deep blue over the daylight photo */}
+      {/* Readability scrims. Same strength in both themes so the photo is equally visible: solid tint on phones,
+          a left-to-right fade on larger screens (text side dark, photo side clear). */}
       <div
         aria-hidden="true"
         className={cn(
-          'absolute inset-0 -z-10',
+          'absolute inset-0 -z-10 md:bg-transparent',
           dark
-            ? 'bg-navy-950/72 md:bg-gradient-to-r md:from-navy-950/95 md:via-navy-950/72 md:to-navy-950/20'
-            : 'bg-navy-900/70 md:bg-transparent md:bg-[linear-gradient(90deg,rgb(10_33_56/0.9)_0%,rgb(10_33_56/0.66)_36%,rgb(10_33_56/0.16)_66%,rgb(10_33_56/0)_100%)]',
+            ? 'bg-navy-950/70 md:bg-[linear-gradient(90deg,rgb(5_20_36/0.9)_0%,rgb(5_20_36/0.66)_36%,rgb(5_20_36/0.16)_66%,rgb(5_20_36/0)_100%)]'
+            : 'bg-navy-900/70 md:bg-[linear-gradient(90deg,rgb(10_33_56/0.9)_0%,rgb(10_33_56/0.66)_36%,rgb(10_33_56/0.16)_66%,rgb(10_33_56/0)_100%)]',
         )}
       />
       <div
         aria-hidden="true"
         className={cn(
-          'absolute inset-x-0 bottom-0 -z-10 bg-gradient-to-t to-transparent',
-          dark ? 'h-28 from-navy-950 via-navy-950/60' : 'h-16 from-navy-900/30',
+          'absolute inset-x-0 bottom-0 -z-10 h-16 bg-gradient-to-t to-transparent',
+          dark ? 'from-navy-950/45' : 'from-navy-900/30',
         )}
       />
 
