@@ -44,7 +44,7 @@ begin
      where n.nspname = 'public'
        and p.proname = any (array[
          'is_admin','is_member','is_super_admin','photo_in_use','slugify','set_updated_at','set_slug',
-         'handle_new_user','sync_auth_ban','profiles_guard','articles_before_write','comments_before_write',
+         'handle_new_user','sync_auth_ban','sync_email_confirmed','profiles_guard','articles_before_write','comments_before_write',
          'request_profile_change','cancel_profile_change','review_profile_change',
          'add_admin','remove_admin','cancel_admin_invite','admin_delete_member',
          'check_membership_number','admin_add_memberships','admin_release_membership'])

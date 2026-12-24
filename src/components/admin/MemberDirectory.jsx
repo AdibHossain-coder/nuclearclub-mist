@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Check, Pencil, RotateCcw, Search, Trash2, UserX, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { removeMemberPhoto } from '@/lib/storage'
+import { BUCKETS, removeMemberPhoto, removeUserFolder } from '@/lib/storage'
 import { LABELS, formatDate } from '@/lib/format'
 import { useQuery } from '@/hooks/useQuery'
 import { usePhotoUrl } from '@/hooks/usePhotoUrl'
@@ -70,11 +70,16 @@ function ReviewDialog({ member, onChanged, onClose }) {
   const remove = () =>
     run(async () => {
       const { error: err } = await supabase.rpc('admin_delete_member', { p_user_id: member.id })
-      if (!err) { try { await removeMemberPhoto(member.photo_path) } catch { /* orphaned photo is harmless */ } }
+      if (!err) {
+        // The database cannot delete stored files itself; clean them up through the Storage API.
+        try { await removeMemberPhoto(member.photo_path) } catch { /* an orphaned file is harmless */ }
+        try { await removeUserFolder(BUCKETS.covers, member.id) } catch { /* same */ }
+      }
       return err
     })
 
   const { status } = member
+  const verified = Boolean(member.email_confirmed_at)
   return (
     <div>
       <div className="grid gap-6 sm:grid-cols-[11rem_1fr]">
@@ -88,6 +93,7 @@ function ReviewDialog({ member, onChanged, onClose }) {
         <div>
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={TONE[status]}>{LABELS.member[status]}</Badge>
+            <Badge tone={verified ? 'ok' : 'danger'}>{verified ? 'Email verified' : 'Email not verified'}</Badge>
             {incomplete(member) && <Badge tone="danger">Incomplete application</Badge>}
           </p>
           <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -108,10 +114,17 @@ function ReviewDialog({ member, onChanged, onClose }) {
       <div className="mt-6 border-t border-line pt-5">
         {error && <div className="mb-4"><FormAlert>{error}</FormAlert></div>}
 
+        {mode === 'idle' && !verified && (status === 'pending' || status === 'rejected') && (
+          <p className="mb-4 text-sm text-danger-700">
+            Approval is locked until this person confirms their email address. A confirmation link was sent to {member.email}; if the
+            address is fake they will never receive it, so you can reject or delete the request.
+          </p>
+        )}
+
         {mode === 'idle' && (
           <div className="flex flex-wrap gap-2">
             {(status === 'pending' || status === 'rejected') && (
-              <Button onClick={() => run(setStatus('approved'))} disabled={busy}><Check className="size-4" aria-hidden="true" />{status === 'rejected' ? 'Approve after all' : 'Approve membership'}</Button>
+              <Button onClick={() => run(setStatus('approved'))} disabled={busy || !verified}><Check className="size-4" aria-hidden="true" />{status === 'rejected' ? 'Approve after all' : 'Approve membership'}</Button>
             )}
             {status === 'pending' && (
               <Button variant="outline" onClick={() => setMode('rejecting')} disabled={busy}><X className="size-4" aria-hidden="true" />Reject</Button>

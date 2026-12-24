@@ -47,6 +47,13 @@ export async function removeFiles(bucket, paths) {
   if (error) throw error
 }
 
+/** Remove every file a member uploaded into their own folder of a bucket (used when an admin deletes a member). */
+export async function removeUserFolder(bucket, userId) {
+  const { data, error } = await supabase.storage.from(bucket).list(userId, { limit: 1000 })
+  if (error || !data?.length) return
+  await removeFiles(bucket, data.map((f) => `${userId}/${f.name}`))
+}
+
 export async function removeFile(bucket, path) {
   if (!path) return
   const { error } = await supabase.storage.from(bucket).remove([path])

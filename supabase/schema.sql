@@ -62,11 +62,15 @@ create table if not exists public.profiles (
   review_note    text,
   reviewed_by    uuid references public.profiles (id) on delete set null,
   reviewed_at    timestamptz,
+  email_confirmed_at timestamptz,                         -- copied from auth.users when the applicant confirms their email
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   constraint super_admin_is_approved_admin
     check (not is_super_admin or (role = 'admin' and status = 'approved'))
 );
+
+-- Upgrade for databases created before email verification was tracked (no-op otherwise)
+alter table public.profiles add column if not exists email_confirmed_at timestamptz;
 create unique index if not exists profiles_student_id_key on public.profiles (lower(student_id));
 create index if not exists idx_profiles_status on public.profiles (status, created_at desc);
 
@@ -413,8 +417,8 @@ begin
     raise exception 'INVALID_PHOTO: unexpected photo path.' using errcode = 'P0001';
   end if;
 
-  insert into public.profiles (id, full_name, email, student_id, department, batch, photo_path, role, status)
-  values (new.id, v_name, new.email, v_sid, v_dept, v_batch, nullif(v_photo, ''), v_role, v_status);
+  insert into public.profiles (id, full_name, email, student_id, department, batch, photo_path, role, status, email_confirmed_at)
+  values (new.id, v_name, new.email, v_sid, v_dept, v_batch, nullif(v_photo, ''), v_role, v_status, new.email_confirmed_at);
 
   return new;
 end $$;
@@ -450,7 +454,8 @@ begin
   v_admin := public.is_admin();
   v_super := public.is_super_admin();
 
-  if new.id <> old.id or new.email is distinct from old.email or new.created_at is distinct from old.created_at then
+  if new.id <> old.id or new.email is distinct from old.email or new.created_at is distinct from old.created_at
+     or new.email_confirmed_at is distinct from old.email_confirmed_at then
     raise exception 'That field cannot be changed.' using errcode = '42501';
   end if;
   if new.is_super_admin is distinct from old.is_super_admin then
@@ -471,6 +476,9 @@ begin
   if new.status is distinct from old.status then
     if not v_admin then raise exception 'Only admins can change membership status.' using errcode = '42501'; end if;
     if old.id = v_uid then raise exception 'You cannot change your own status.' using errcode = '42501'; end if;
+    if new.status = 'approved' and new.email_confirmed_at is null then
+      raise exception 'EMAIL_NOT_VERIFIED: this applicant has not confirmed their email address yet.' using errcode = 'P0001';
+    end if;
     new.reviewed_by := v_uid;
     new.reviewed_at := now();
   end if;
@@ -579,6 +587,7 @@ end $$;
 -- Trigger functions must not be callable through the API.
 revoke all on function public.handle_new_user()        from public, anon, authenticated;
 revoke all on function public.sync_auth_ban()          from public, anon, authenticated;
+revoke all on function public.sync_email_confirmed()    from public, anon, authenticated;
 revoke all on function public.profiles_guard()         from public, anon, authenticated;
 revoke all on function public.articles_before_write()  from public, anon, authenticated;
 revoke all on function public.comments_before_write()  from public, anon, authenticated;
@@ -593,6 +602,22 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Keep profiles.email_confirmed_at in step with auth.users (set when the applicant clicks the link in the email).
+create or replace function public.sync_email_confirmed()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  update public.profiles set email_confirmed_at = new.email_confirmed_at where id = new.id;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_email_confirmed on auth.users;
+create trigger on_auth_email_confirmed
+  after update of email_confirmed_at on auth.users
+  for each row when (old.email_confirmed_at is distinct from new.email_confirmed_at)
+  execute function public.sync_email_confirmed();
 
 drop trigger if exists trg_profiles_guard on public.profiles;
 create trigger trg_profiles_guard
@@ -801,7 +826,7 @@ end $$;
 -- 6.6 Admin: permanently delete a (non-admin) account, its storage objects, and everything it wrote.
 create or replace function public.admin_delete_member(p_user_id uuid)
 returns void
-language plpgsql security definer set search_path = public, storage
+language plpgsql security definer set search_path = public
 as $$
 declare
   t public.profiles%rowtype;
@@ -813,11 +838,9 @@ begin
   if t.is_super_admin then raise exception 'The super admin cannot be deleted.' using errcode = '42501'; end if;
   if t.role = 'admin' then raise exception 'Remove their admin access first.' using errcode = 'P0001'; end if;
 
-  -- Clean up member storage objects first so auth.users deletion never orphans files or hits FK blocks
-  delete from storage.objects
-   where (bucket_id = 'article-covers' and (storage.foldername(name))[1] = p_user_id::text)
-      or (bucket_id = 'member-photos' and t.photo_path is not null and name = t.photo_path);
-
+  -- NOTE: do not delete from storage.objects here. Supabase blocks direct deletes on storage tables
+  -- ("Direct deletion from storage tables is not allowed"). The admin screen removes the member's
+  -- photo and article covers through the Storage API right after this call succeeds.
   delete from auth.users where id = p_user_id;      -- cascades to the profile and their content
 end $$;
 
