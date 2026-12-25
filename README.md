@@ -72,7 +72,7 @@ Requires Node 20.19+ (Vite 7). Equations in articles: `$E=mc^2$` inline, or `$$`
 | Other providers | Disabled |
 | Password minimum length | 8 or more |
 | URL Configuration → Site URL | your Vercel URL (use `http://localhost:5173` while developing) |
-| URL Configuration → Redirect URLs | the Vercel URL and `http://localhost:5173/**` (covers the `/login` and `/reset-password` links in emails) |
+| URL Configuration → Redirect URLs | `https://<your-vercel-url>/**` and `http://localhost:5173/**` (the wildcard covers the `/email-confirmed` and `/reset-password` links in emails; without it Supabase sends people to the home page instead) |
 | Attack Protection → CAPTCHA | **Turn on Cloudflare Turnstile.** Paste its *secret* key in Supabase and put the *site* key in `VITE_TURNSTILE_SITE_KEY`. Anyone can submit an application, so CAPTCHA keeps bots from flooding your request list. |
 
 ### 3. Create the super admin

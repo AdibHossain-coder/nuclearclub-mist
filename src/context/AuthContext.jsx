@@ -133,7 +133,7 @@ export function AuthProvider({ children }) {
       email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${SITE_URL}/login`,
+        emailRedirectTo: `${SITE_URL}/email-confirmed`,
         captchaToken,
         data: {
           full_name: fullName.trim(),

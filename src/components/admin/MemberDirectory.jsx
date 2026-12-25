@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, Pencil, RotateCcw, Search, Trash2, UserX, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { BUCKETS, removeMemberPhoto, removeUserFolder } from '@/lib/storage'
@@ -79,7 +79,19 @@ function ReviewDialog({ member, onChanged, onClose }) {
     })
 
   const { status } = member
-  const verified = Boolean(member.email_confirmed_at)
+  // Ask Supabase Auth directly whether this email is confirmed; fall back to the copy on the profile.
+  const [confirmedAt, setConfirmedAt] = useState(member.email_confirmed_at ?? null)
+  const [checked, setChecked] = useState(false)
+  useEffect(() => {
+    let live = true
+    supabase.rpc('admin_email_confirmed', { p_user_id: member.id }).then(({ data, error: rpcError }) => {
+      if (!live) return
+      if (!rpcError) setConfirmedAt(data ?? null)
+      setChecked(true)
+    })
+    return () => { live = false }
+  }, [member.id])
+  const verified = Boolean(confirmedAt)
   return (
     <div>
       <div className="grid gap-6 sm:grid-cols-[11rem_1fr]">
@@ -93,7 +105,7 @@ function ReviewDialog({ member, onChanged, onClose }) {
         <div>
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={TONE[status]}>{LABELS.member[status]}</Badge>
-            <Badge tone={verified ? 'ok' : 'danger'}>{verified ? 'Email verified' : 'Email not verified'}</Badge>
+            {checked || verified ? <Badge tone={verified ? 'ok' : 'danger'}>{verified ? 'Email verified' : 'Email not verified'}</Badge> : <Badge>Checking email…</Badge>}
             {incomplete(member) && <Badge tone="danger">Incomplete application</Badge>}
           </p>
           <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">

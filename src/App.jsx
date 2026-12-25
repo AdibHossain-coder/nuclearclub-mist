@@ -1,5 +1,6 @@
-import { lazy } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { cameFromConfirmationLink } from '@/lib/landing'
 import Layout from '@/components/layout/Layout'
 import MemberRoute from '@/routes/MemberRoute'
 import AdminRoute from '@/routes/AdminRoute'
@@ -31,13 +32,35 @@ const ManageResources = lazy(() => import('@/pages/admin/ManageResources'))
 const ManageGallery = lazy(() => import('@/pages/admin/ManageGallery'))
 const Login = lazy(() => import('@/pages/Login'))
 const Register = lazy(() => import('@/pages/Register'))
+const EmailConfirmed = lazy(() => import('@/pages/EmailConfirmed'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const Dashboard = lazy(() => import('@/pages/dashboard/Dashboard'))
 const ArticleEditor = lazy(() => import('@/pages/dashboard/ArticleEditor'))
 const Profile = lazy(() => import('@/pages/dashboard/Profile'))
 
+/** If Supabase sent someone to another page after they clicked the sign-up confirmation link, show the confirmation page. */
+function ConfirmationRedirect() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (cameFromConfirmationLink && pathname !== '/email-confirmed') navigate('/email-confirmed', { replace: true })
+    // only on the first page load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return null
+}
+
 export default function App() {
+  return (
+    <>
+      <ConfirmationRedirect />
+      <AppRoutes />
+    </>
+  )
+}
+
+function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -57,6 +80,7 @@ export default function App() {
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />
         <Route path="register" element={<Register />} />
+        <Route path="email-confirmed" element={<EmailConfirmed />} />
 
         <Route element={<MemberRoute />}>
           <Route path="dashboard" element={<Dashboard />} />

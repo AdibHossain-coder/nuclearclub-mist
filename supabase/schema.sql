@@ -476,7 +476,7 @@ begin
   if new.status is distinct from old.status then
     if not v_admin then raise exception 'Only admins can change membership status.' using errcode = '42501'; end if;
     if old.id = v_uid then raise exception 'You cannot change your own status.' using errcode = '42501'; end if;
-    if new.status = 'approved' and new.email_confirmed_at is null then
+    if new.status = 'approved' and not exists (select 1 from auth.users u where u.id = new.id and u.email_confirmed_at is not null) then
       raise exception 'EMAIL_NOT_VERIFIED: this applicant has not confirmed their email address yet.' using errcode = 'P0001';
     end if;
     new.reviewed_by := v_uid;
@@ -588,6 +588,8 @@ end $$;
 revoke all on function public.handle_new_user()        from public, anon, authenticated;
 revoke all on function public.sync_auth_ban()          from public, anon, authenticated;
 revoke all on function public.sync_email_confirmed()    from public, anon, authenticated;
+revoke all on function public.admin_email_confirmed(uuid) from public, anon;
+grant execute on function public.admin_email_confirmed(uuid) to authenticated;
 revoke all on function public.profiles_guard()         from public, anon, authenticated;
 revoke all on function public.articles_before_write()  from public, anon, authenticated;
 revoke all on function public.comments_before_write()  from public, anon, authenticated;
@@ -611,6 +613,19 @@ as $$
 begin
   update public.profiles set email_confirmed_at = new.email_confirmed_at where id = new.id;
   return new;
+end $$;
+
+-- The admin screen asks this directly, so it never depends on the copied column being up to date.
+create or replace function public.admin_email_confirmed(p_user_id uuid)
+returns timestamptz
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  v timestamptz;
+begin
+  if not public.is_admin() then raise exception 'Admins only.' using errcode = '42501'; end if;
+  select u.email_confirmed_at into v from auth.users u where u.id = p_user_id;
+  return v;
 end $$;
 
 drop trigger if exists on_auth_email_confirmed on auth.users;

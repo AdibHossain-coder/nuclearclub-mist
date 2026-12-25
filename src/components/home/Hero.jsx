@@ -80,7 +80,12 @@ export default function Hero() {
         </motion.p>
 
         <motion.div {...item(0.39)} className="mt-9 flex flex-wrap items-center gap-3.5">
-          <Button to="/register" variant="accent" size="lg" className="group">
+          <Button
+            to="/register"
+            variant={dark ? 'accent' : 'primary'}
+            size="lg"
+            className={cn('group', !dark && 'ring-1 ring-white/40 hover:ring-white/70')}
+          >
             Apply for membership
             <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
           </Button>
