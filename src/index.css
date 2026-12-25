@@ -3,7 +3,7 @@
 /* ------------------------------------------------------------------
    MNEC design tokens (Tailwind 4 @theme)
    navy   – deep reactor vessel / ink     glow – Cherenkov cyan
-   paper  – cool architectural paper      fuel – accent blue (name kept from the old gold)
+   paper  – cool architectural paper      fuel – accent cyan (name kept from the old gold)
    ------------------------------------------------------------------ */
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -26,9 +26,9 @@
   --color-glow-500: #16b7db;
   --color-glow-700: #08728c;
 
-  --color-fuel-100: #e8eeff;
-  --color-fuel-500: #7aa2ff;
-  --color-fuel-700: #2340b0;
+  --color-fuel-100: #d4f4fb;
+  --color-fuel-500: #22d3ee;   /* same cyan as the Dashboard button */
+  --color-fuel-700: #076a82;
 
   --color-danger-100: #fde8e8;
   --color-danger-700: #a82020;
@@ -71,9 +71,9 @@ html.dark {
   --color-glow-500: #22d3ee;
   --color-glow-700: #4cc3f5;   /* link / accent text */
 
-  --color-fuel-100: rgba(122, 162, 255, 0.15);
-  --color-fuel-500: #7aa2ff;
-  --color-fuel-700: #b4ccff;
+  --color-fuel-100: rgba(34, 211, 238, 0.15);
+  --color-fuel-500: #22d3ee;
+  --color-fuel-700: #67e8f9;
 
   --color-danger-100: rgba(251, 113, 133, 0.14);
   --color-danger-700: #ff8a9b;
@@ -105,9 +105,9 @@ html.dark {
   --color-glow-100: #dff5fc;
   --color-glow-500: #16b7db;
   --color-glow-700: #08728c;
-  --color-fuel-100: #e8eeff;
-  --color-fuel-500: #7aa2ff;
-  --color-fuel-700: #2340b0;
+  --color-fuel-100: #d4f4fb;
+  --color-fuel-500: #22d3ee;   /* same cyan as the Dashboard button */
+  --color-fuel-700: #076a82;
   --color-fill: #0a2138;
   --color-fill-hover: #1b4775;
   --color-on-fill: #ffffff;
@@ -226,7 +226,7 @@ html.dark {
 .swiper {
   --swiper-navigation-color: #fff;
   --swiper-navigation-size: 22px;
-  --swiper-pagination-color: #5b86f0;
+  --swiper-pagination-color: #22b8d8;
   --swiper-pagination-bullet-inactive-color: #fff;
   --swiper-pagination-bullet-inactive-opacity: 0.55;
 }
