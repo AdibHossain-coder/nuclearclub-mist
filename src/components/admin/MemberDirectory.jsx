@@ -82,11 +82,13 @@ function ReviewDialog({ member, onChanged, onClose }) {
   // Ask Supabase Auth directly whether this email is confirmed; fall back to the copy on the profile.
   const [confirmedAt, setConfirmedAt] = useState(member.email_confirmed_at ?? null)
   const [checked, setChecked] = useState(false)
+  const [checkFailed, setCheckFailed] = useState(false)
   useEffect(() => {
     let live = true
     supabase.rpc('admin_email_confirmed', { p_user_id: member.id }).then(({ data, error: rpcError }) => {
       if (!live) return
-      if (!rpcError) setConfirmedAt(data ?? null)
+      if (rpcError) setCheckFailed(true)
+      else setConfirmedAt(data ?? null)
       setChecked(true)
     })
     return () => { live = false }
@@ -105,7 +107,7 @@ function ReviewDialog({ member, onChanged, onClose }) {
         <div>
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={TONE[status]}>{LABELS.member[status]}</Badge>
-            {checked || verified ? <Badge tone={verified ? 'ok' : 'danger'}>{verified ? 'Email verified' : 'Email not verified'}</Badge> : <Badge>Checking email…</Badge>}
+            {checked || verified ? <Badge tone={verified ? 'ok' : 'danger'}>{verified ? 'Email verified' : checkFailed ? 'Email status unknown' : 'Email not verified'}</Badge> : <Badge>Checking email…</Badge>}
             {incomplete(member) && <Badge tone="danger">Incomplete application</Badge>}
           </p>
           <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -128,8 +130,9 @@ function ReviewDialog({ member, onChanged, onClose }) {
 
         {mode === 'idle' && !verified && (status === 'pending' || status === 'rejected') && (
           <p className="mb-4 text-sm text-danger-700">
-            Approval is locked until this person confirms their email address. A confirmation link was sent to {member.email}; if the
-            address is fake they will never receive it, so you can reject or delete the request.
+            {checkFailed
+              ? 'Could not ask Supabase whether this email is confirmed. The latest SQL patch (patch-email-verify-v2.sql) is probably not installed yet.'
+              : `Approval is locked until this person confirms their email address. A confirmation link was sent to ${member.email}; if the address is fake they will never receive it, so you can reject or delete the request.`}
           </p>
         )}
 
