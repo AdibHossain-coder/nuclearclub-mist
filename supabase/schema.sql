@@ -430,7 +430,10 @@ language plpgsql security definer set search_path = public, auth
 as $$
 begin
   update auth.users
-     set banned_until = case when new.status = 'approved' then null else now() + interval '100 years' end
+     -- Only rejected and suspended accounts are banned. Pending applicants must NOT be banned: Supabase Auth
+     -- refuses to confirm the email of a banned user, so the confirmation link would never work. (They cannot
+     -- log in before confirming anyway, and the app signs out anyone who is not approved.)
+     set banned_until = case when new.status in ('approved', 'pending') then null else now() + interval '100 years' end
    where id = new.id;
   return null;
 end $$;
