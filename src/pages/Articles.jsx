@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { PenLine, Search, X } from 'lucide-react'
+import { PenLine, Search } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { LABELS } from '@/lib/format'
+import { countTags, tagLabel } from '@/lib/tags'
 import { useAuth } from '@/context/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import ArticleCard from '@/components/articles/ArticleCard'
@@ -16,13 +16,11 @@ import QueryBoundary from '@/components/ui/QueryBoundary'
 import Skeleton from '@/components/ui/Skeleton'
 
 const PAGE = 12
-const options = [{ value: 'all', label: 'All' }, ...Object.entries(LABELS.article).map(([value, label]) => ({ value, label }))]
 const TAG = /^[a-z0-9-]{1,30}$/
 
 export default function Articles() {
   const { isMember, isLoggedIn } = useAuth()
   const [params, setParams] = useSearchParams()
-  const category = params.get('category') in LABELS.article ? params.get('category') : 'all'
   const tag = TAG.test(params.get('tag') ?? '') ? params.get('tag') : ''
   const term = (params.get('q') ?? '').slice(0, 80)
   const [text, setText] = useState(term)
@@ -54,19 +52,26 @@ export default function Articles() {
   const query = useQuery(() => {
     let q = supabase
       .from('articles')
-      .select('id,title,slug,excerpt,category,tags,author_name,cover_image_url,published_at')
+      .select('id,title,slug,excerpt,tags,author_name,cover_image_url,published_at')
       .eq('status', 'approved')
       .order('published_at', { ascending: false })
       .limit(limit + 1) // the extra row tells us whether there is more
-    if (category !== 'all') q = q.eq('category', category)
     if (tag) q = q.contains('tags', [tag])
     // characters with a meaning in PostgREST filter syntax are dropped from the search term
     const safe = term.replace(/[%,()*\\"]/g, ' ').trim()
     if (safe) q = q.or(`title.ilike.%${safe}%,excerpt.ilike.%${safe}%,author_name.ilike.%${safe}%`)
     return q
-  }, [category, tag, term, limit])
+  }, [tag, term, limit])
 
-  const filtered = category !== 'all' || tag || term
+  // Most used tags (with counts) become the filter chips.
+  const tagQuery = useQuery(() => supabase.from('articles').select('tags').eq('status', 'approved').limit(500), [])
+  const options = useMemo(() => {
+    const top = countTags(tagQuery.data).slice(0, 12)
+    if (tag && !top.some((t) => t.tag === tag)) top.push({ tag, count: null })
+    return [{ value: 'all', label: 'All', count: (tagQuery.data ?? []).length || null }, ...top.map((t) => ({ value: t.tag, label: tagLabel(t.tag), count: t.count }))]
+  }, [tagQuery.data, tag])
+
+  const filtered = Boolean(tag) || term
 
   return (
     <>
@@ -100,19 +105,8 @@ export default function Articles() {
         </div>
 
         <div className="mt-5">
-          <FilterChips label="Filter articles by category" options={options} value={category} onChange={(v) => update({ category: v })} />
-          {tag && (
-            <p className="mt-4 flex items-center gap-2 text-sm">
-              Tagged
-              <button
-                type="button"
-                onClick={() => update({ tag: '' })}
-                className="inline-flex items-center gap-1 rounded bg-navy-100 px-2 py-1 font-medium"
-                aria-label={`Remove tag filter ${tag}`}
-              >
-                #{tag}<X className="size-3.5" aria-hidden="true" />
-              </button>
-            </p>
+          {options.length > 1 && (
+            <FilterChips label="Filter articles by tag" options={options} value={tag || 'all'} onChange={(v) => update({ tag: v })} />
           )}
         </div>
 

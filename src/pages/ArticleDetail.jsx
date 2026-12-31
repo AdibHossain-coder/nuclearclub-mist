@@ -1,11 +1,12 @@
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Clock } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { LABELS, formatDate, readingMinutes } from '@/lib/format'
+import { formatDate, readingMinutes } from '@/lib/format'
+import { tagLabel } from '@/lib/tags'
 import { useQuery } from '@/hooks/useQuery'
 import Discussion from '@/components/articles/Discussion'
 import ReactionBar from '@/components/articles/ReactionBar'
-import Badge from '@/components/ui/Badge'
+import ArticleSidebar from '@/components/articles/ArticleSidebar'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
 import EmptyState from '@/components/ui/EmptyState'
@@ -38,11 +39,11 @@ export default function ArticleDetail() {
           }
         >
           {(a) => (
-            <article className="max-w-3xl">
+            <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <article className="min-w-0 max-w-3xl">
               <title>{`${a.title} — MNEC Articles`}</title>
               <header>
                 <p className="flex flex-wrap items-center gap-3 text-sm text-muted">
-                  <Badge tone="glow">{LABELS.article[a.category] ?? 'Article'}</Badge>
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="size-4" aria-hidden="true" />{readingMinutes(a.body_md)} min read
                   </span>
@@ -57,7 +58,7 @@ export default function ArticleDetail() {
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {a.tags.map((t) => (
                       <li key={t}>
-                        <Link to={`/articles?tag=${encodeURIComponent(t)}`} className="rounded bg-navy-100 px-2 py-1 text-sm font-medium hover:bg-navy-300/40">#{t}</Link>
+                        <Link to={`/articles?tag=${encodeURIComponent(t)}`} className="rounded bg-navy-100 px-2 py-1 text-sm font-medium hover:bg-navy-300/40">{tagLabel(t)}</Link>
                       </li>
                     ))}
                   </ul>
@@ -75,6 +76,8 @@ export default function ArticleDetail() {
 
               <Discussion articleId={a.id} authorId={a.author_id} />
             </article>
+            <ArticleSidebar article={a} />
+            </div>
           )}
         </QueryBoundary>
       </div>

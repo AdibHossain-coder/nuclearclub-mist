@@ -14,7 +14,7 @@ import MemberAvatar from '@/components/ui/MemberAvatar'
 import QueryBoundary from '@/components/ui/QueryBoundary'
 import Skeleton from '@/components/ui/Skeleton'
 
-const LABEL = { full_name: 'Full name', student_id: 'Student ID', department: 'Department', batch: 'Batch' }
+const LABEL = { full_name: 'Full name', student_id: 'Student ID', department: 'Department', batch: 'Batch', designation: 'Designation' }
 const TONE = { pending: 'fuel', approved: 'ok', rejected: 'danger' }
 const WORD = { pending: 'Waiting', approved: 'Approved', rejected: 'Declined' }
 
@@ -110,7 +110,7 @@ export default function EditRequests() {
   return (
     <AdminPage
       title="Edit requests"
-      description="Approved members cannot change their name, student ID, department or batch themselves. Their requests appear here, and the change only happens when you approve it."
+      description="Approved members cannot change their name, student ID, department, batch or designation themselves. Their requests appear here, and the change only happens when you approve it."
     >
       <div aria-busy={query.loading}>
         <QueryBoundary

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Pencil, RotateCcw, Search, Trash2, UserX, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { isTeacher, memberTypeLabel } from '@/lib/people'
 import { BUCKETS, removeMemberPhoto, removeUserFolder } from '@/lib/storage'
 import { LABELS, formatDate } from '@/lib/format'
 import { useQuery } from '@/hooks/useQuery'
@@ -19,10 +20,14 @@ import QueryBoundary from '@/components/ui/QueryBoundary'
 import Skeleton from '@/components/ui/Skeleton'
 
 const TONE = { pending: 'fuel', approved: 'ok', rejected: 'danger', suspended: 'neutral' }
-const COLUMNS = 'id,full_name,email,student_id,department,batch,photo_path,about,role,status,review_note,reviewed_at,created_at'
+const COLUMNS = 'id,full_name,email,member_type,student_id,department,batch,designation,photo_path,about,role,status,review_note,reviewed_at,created_at'
 const SHOW = 100
 
-const incomplete = (m) => m.student_id.startsWith('NO-ID-') || !m.photo_path
+const incomplete = (m) => (m.student_id ?? '').startsWith('NO-ID-') || !m.photo_path
+// the detail fields an admin can edit depend on who the person is
+const fieldsFor = (m) => isTeacher(m)
+  ? [['full_name', 'Full name'], ['designation', 'Designation'], ['department', 'Department']]
+  : [['full_name', 'Full name'], ['student_id', 'Student ID'], ['department', 'Department'], ['batch', 'Batch']]
 
 function Detail({ label, children }) {
   return (
@@ -38,7 +43,7 @@ function ReviewDialog({ member, onChanged, onClose }) {
   const photo = usePhotoUrl(member.photo_path)
   const [mode, setMode] = useState('idle') // idle | rejecting | suspending | editing | deleting
   const [note, setNote] = useState('')
-  const [form, setForm] = useState({ full_name: member.full_name, student_id: member.student_id, department: member.department, batch: member.batch })
+  const [form, setForm] = useState(Object.fromEntries(fieldsFor(member).map(([k]) => [k, member[k] ?? ''])))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -61,7 +66,7 @@ function ReviewDialog({ member, onChanged, onClose }) {
   const saveDetails = () => {
     const values = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]))
     if (Object.values(values).some((v) => !v) || values.full_name.length < 2) {
-      setError('Name, student ID, department and batch cannot be empty.')
+      setError(isTeacher(member) ? 'Name, designation and department cannot be empty.' : 'Name, student ID, department and batch cannot be empty.')
       return Promise.resolve()
     }
     return run(() => supabase.from('profiles').update(values).eq('id', member.id).then((r) => r.error))
@@ -112,9 +117,14 @@ function ReviewDialog({ member, onChanged, onClose }) {
           </p>
           <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
             <Detail label="Full name">{member.full_name}</Detail>
-            <Detail label="Student ID">{member.student_id}</Detail>
+            <Detail label="Applying as">{memberTypeLabel(member)}</Detail>
+            {isTeacher(member) ? (
+              <Detail label="Designation">{member.designation}</Detail>
+            ) : (
+              <Detail label="Student ID">{member.student_id}</Detail>
+            )}
             <Detail label="Department">{member.department}</Detail>
-            <Detail label="Batch">{member.batch}</Detail>
+            {!isTeacher(member) && <Detail label="Batch">{member.batch}</Detail>}
             <Detail label="Email">{member.email}</Detail>
             <Detail label="Applied">{formatDate(member.created_at)}</Detail>
           </dl>
@@ -176,7 +186,7 @@ function ReviewDialog({ member, onChanged, onClose }) {
 
         {mode === 'editing' && (
           <div className="grid gap-4 sm:grid-cols-2">
-            {[['full_name', 'Full name'], ['student_id', 'Student ID'], ['department', 'Department'], ['batch', 'Batch']].map(([k, label]) => (
+            {fieldsFor(member).map(([k, label]) => (
               <Field key={k} label={label}>{(p) => <Input {...p} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} />}</Field>
             ))}
             <div className="flex gap-2 sm:col-span-2">
@@ -222,7 +232,7 @@ export default function MemberDirectory({ title, description, statuses, emptyTit
   }, [rows, statuses])
   const shown = useMemo(() => {
     const needle = text.trim().toLowerCase()
-    return rows.filter((r) => r.status === filter && (!needle || [r.full_name, r.email, r.student_id, r.department, r.batch].some((v) => v?.toLowerCase().includes(needle))))
+    return rows.filter((r) => r.status === filter && (!needle || [r.full_name, r.email, r.student_id, r.designation, r.department, r.batch].some((v) => v?.toLowerCase().includes(needle))))
   }, [rows, filter, text])
 
   return (
@@ -253,7 +263,7 @@ export default function MemberDirectory({ title, description, statuses, emptyTit
               ) : (
                 <div className="mt-5">
                   <Table caption={title}>
-                    <thead><tr><Th>Person</Th><Th>Student ID</Th><Th>Department · Batch</Th><Th>Applied</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+                    <thead><tr><Th>Person</Th><Th>ID / Designation</Th><Th>Department · Batch</Th><Th>Applied</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
                     <tbody>
                       {shown.slice(0, limit).map((m) => (
                         <tr key={m.id}>
@@ -267,8 +277,8 @@ export default function MemberDirectory({ title, description, statuses, emptyTit
                               </span>
                             </span>
                           </Td>
-                          <Td className="whitespace-nowrap last-of-type:text-left">{m.student_id}</Td>
-                          <Td className="last-of-type:text-left">{m.department}<span className="block text-muted">Batch {m.batch}</span></Td>
+                          <Td className="whitespace-nowrap last-of-type:text-left">{isTeacher(m) ? m.designation : m.student_id}</Td>
+                          <Td className="last-of-type:text-left">{m.department}<span className="block text-muted">{isTeacher(m) ? 'Teacher / RA' : `Batch ${m.batch}`}</span></Td>
                           <Td className="whitespace-nowrap text-muted last-of-type:text-left">{formatDate(m.created_at)}</Td>
                           <Td>
                             <Button size="sm" variant={m.status === 'pending' ? 'primary' : 'outline'} onClick={() => setOpen(m)} aria-label={`Review ${m.full_name}`}>

@@ -118,7 +118,7 @@ export function AuthProvider({ children }) {
    * account is created with the details. The database stores them as a PENDING request that admins
    * review; the account cannot log in until it is approved.
    */
-  const signUp = useCallback(async ({ fullName, studentId, department, batch, email, password, photoFile, existingPhotoPath, captchaToken }) => {
+  const signUp = useCallback(async ({ memberType, fullName, studentId, department, batch, designation, email, password, photoFile, existingPhotoPath, captchaToken }) => {
     let photoPath = existingPhotoPath
     if (!photoPath) {
       try {
@@ -137,9 +137,11 @@ export function AuthProvider({ children }) {
         captchaToken,
         data: {
           full_name: fullName.trim(),
-          student_id: studentId.trim(),
+          member_type: memberType === 'teacher' ? 'teacher' : 'student',
+          student_id: memberType === 'teacher' ? '' : studentId.trim(),
           department: department.trim(),
-          batch: batch.trim(),
+          batch: memberType === 'teacher' ? '' : batch.trim(),
+          designation: memberType === 'teacher' ? (designation || '').trim() : '',
           photo_path: photoPath,
         },
       },

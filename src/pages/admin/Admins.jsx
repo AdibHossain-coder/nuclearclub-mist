@@ -25,7 +25,7 @@ export default function Admins() {
   const { isSuperAdmin, user } = useAuth()
   const query = useQuery(async () => {
     const [admins, invites] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,email,department,batch,photo_path,is_super_admin,created_at').eq('role', 'admin').order('is_super_admin', { ascending: false }).order('created_at'),
+      supabase.from('profiles').select('id,full_name,email,member_type,department,batch,designation,photo_path,is_super_admin,created_at').eq('role', 'admin').order('is_super_admin', { ascending: false }).order('created_at'),
       supabase.from('admin_invites').select('email,created_at').order('created_at', { ascending: false }),
     ])
     const error = admins.error ?? invites.error ?? null
@@ -100,7 +100,7 @@ export default function Admins() {
                       </span>
                     </Td>
                     <Td className="last-of-type:text-left">{a.is_super_admin ? <Badge tone="dark">Super admin</Badge> : <Badge tone="glow">Admin</Badge>}</Td>
-                    <Td className="last-of-type:text-left">{a.department}<span className="block text-muted">Batch {a.batch}</span></Td>
+                    <Td className="last-of-type:text-left">{a.department}<span className="block text-muted">{a.member_type === 'teacher' ? a.designation : `Batch ${a.batch}`}</span></Td>
                     <Td>
                       {isSuperAdmin && !a.is_super_admin && (
                         <Button size="sm" variant="ghost" onClick={() => { setRemoveError(''); setToRemove({ type: 'admin', id: a.id, name: a.full_name }) }} aria-label={`Remove admin access from ${a.full_name}`}>

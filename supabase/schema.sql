@@ -51,9 +51,11 @@ create table if not exists public.profiles (
   id             uuid primary key references auth.users (id) on delete cascade,
   full_name      text not null check (char_length(btrim(full_name)) between 2 and 120),
   email          text not null,
-  student_id     text not null check (char_length(btrim(student_id)) between 1 and 40),
+  member_type    text not null default 'student',        -- 'student' (students and alumni) or 'teacher' (teachers and research assistants)
+  student_id     text check (char_length(btrim(student_id)) between 1 and 40),   -- students only
   department     text not null check (char_length(btrim(department)) between 1 and 120),
-  batch          text not null check (char_length(btrim(batch)) between 1 and 40),
+  batch          text check (char_length(btrim(batch)) between 1 and 40),        -- students only
+  designation    text,                                   -- teachers only, e.g. "Lecturer"
   photo_path     text,                                   -- object in the private 'member-photos' bucket
   about          text check (about is null or char_length(about) <= 1000),
   role           public.user_role not null default 'member',
@@ -71,6 +73,21 @@ create table if not exists public.profiles (
 
 -- Upgrade for databases created before email verification was tracked (no-op otherwise)
 alter table public.profiles add column if not exists email_confirmed_at timestamptz;
+
+-- Teachers and research assistants can apply too: they have a designation instead of a student ID and batch.
+alter table public.profiles add column if not exists member_type text not null default 'student';
+alter table public.profiles add column if not exists designation text;
+alter table public.profiles alter column student_id drop not null;
+alter table public.profiles alter column batch drop not null;
+alter table public.profiles drop constraint if exists profiles_member_type_check;
+alter table public.profiles add constraint profiles_member_type_check check (member_type in ('student', 'teacher'));
+alter table public.profiles drop constraint if exists profiles_designation_check;
+alter table public.profiles add constraint profiles_designation_check
+  check (designation is null or char_length(btrim(designation)) between 1 and 120);
+alter table public.profiles drop constraint if exists profile_type_fields;
+alter table public.profiles add constraint profile_type_fields check (
+  (member_type = 'student' and student_id is not null and batch is not null)
+  or (member_type = 'teacher' and designation is not null));
 create unique index if not exists profiles_student_id_key on public.profiles (lower(student_id));
 create index if not exists idx_profiles_status on public.profiles (status, created_at desc);
 
@@ -125,8 +142,8 @@ create table if not exists public.articles (
   slug            text not null unique,
   excerpt         text check (excerpt is null or char_length(excerpt) <= 400),
   body_md         text not null check (char_length(body_md) between 50 and 100000),
-  category        text not null default 'explainer'
-                    check (category in ('research_summary','explainer','reactor_physics','opinion',
+  category        text                                 -- retired: topics are now tags (kept so old rows survive)
+                    check (category is null or category in ('research_summary','explainer','reactor_physics','opinion',
                                         'radiation_safety','medical_applications','event_report','other')),
   tags            text[] not null default '{}' check (cardinality(tags) <= 8),
   cover_image_url text,
@@ -138,6 +155,36 @@ create table if not exists public.articles (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
+
+-- Articles no longer have a category: topics are tags. Upgrade for existing databases.
+alter table public.articles alter column category drop not null;
+alter table public.articles alter column category drop default;
+-- keep each old category as a tag so nothing is lost
+update public.articles a
+   set tags = a.tags || array[t.tag], category = null
+  from (values ('research_summary', 'research-summary'), ('explainer', 'explainer'), ('reactor_physics', 'reactor-physics'),
+               ('opinion', 'opinion'), ('radiation_safety', 'radiation-safety'),
+               ('medical_applications', 'medical-applications'), ('event_report', 'event-report')) as t(cat, tag)
+ where a.category = t.cat and cardinality(a.tags) < 8 and not (t.tag = any (a.tags));
+
+-- 1.4b Edits to PUBLISHED articles: held here until an admin approves them, then copied onto the article.
+create table if not exists public.article_revisions (
+  id              uuid primary key default gen_random_uuid(),
+  article_id      uuid not null references public.articles (id) on delete cascade,
+  author_id       uuid not null references public.profiles (id) on delete cascade default auth.uid(),
+  title           text not null check (char_length(btrim(title)) between 3 and 200),
+  excerpt         text check (excerpt is null or char_length(excerpt) <= 400),
+  body_md         text not null check (char_length(body_md) between 50 and 100000),
+  tags            text[] not null default '{}' check (cardinality(tags) <= 8),
+  cover_image_url text,
+  status          public.change_status not null default 'pending',
+  review_note     text,
+  reviewed_by     uuid references public.profiles (id) on delete set null,
+  reviewed_at     timestamptz,
+  created_at      timestamptz not null default now()
+);
+create unique index if not exists uq_article_revisions_pending on public.article_revisions (article_id) where status = 'pending';
+create index if not exists idx_article_revisions_status on public.article_revisions (status, created_at desc);
 
 -- 1.5 Reactions on approved articles (a member can give each type once)
 create table if not exists public.article_reactions (
@@ -386,9 +433,11 @@ declare
   m        jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   v_email  text  := lower(btrim(coalesce(new.email, '')));
   v_name   text  := btrim(coalesce(m ->> 'full_name', ''));
+  v_type   text  := case when lower(btrim(coalesce(m ->> 'member_type', ''))) = 'teacher' then 'teacher' else 'student' end;
   v_sid    text  := btrim(coalesce(m ->> 'student_id', ''));
   v_dept   text  := btrim(coalesce(m ->> 'department', ''));
   v_batch  text  := btrim(coalesce(m ->> 'batch', ''));
+  v_desig  text  := btrim(coalesce(m ->> 'designation', ''));
   v_photo  text  := btrim(coalesce(m ->> 'photo_path', ''));
   v_role   public.user_role := 'member';
   v_status public.membership_status := 'pending';
@@ -399,26 +448,33 @@ begin
     delete from public.admin_invites where email = v_email;
   end if;
 
-  if v_name = '' and v_sid = '' and v_dept = '' and v_batch = '' and v_photo = '' then
+  if v_name = '' and v_sid = '' and v_dept = '' and v_batch = '' and v_desig = '' and v_photo = '' then
     -- no registration form: placeholder profile, completed later by an admin
+    v_type  := 'student';
     v_name  := case when char_length(split_part(v_email, '@', 1)) >= 2 then split_part(v_email, '@', 1) else 'New user' end;
     v_sid   := 'NO-ID-' || substr(new.id::text, 1, 8);
     v_dept  := 'Not provided';
     v_batch := 'Not provided';
   else
-    if v_name = '' or v_sid = '' or v_dept = '' or v_batch = '' or v_photo = '' then
-      raise exception 'MISSING_FIELDS: name, student ID, department, batch and photo are required.'
+    if v_name = '' or v_dept = '' or v_photo = ''
+       or (v_type = 'student' and (v_sid = '' or v_batch = ''))
+       or (v_type = 'teacher' and v_desig = '') then
+      raise exception 'MISSING_FIELDS: name, department, photo and either student ID and batch (students) or designation (teachers) are required.'
         using errcode = 'P0001';
     end if;
   end if;
+
+  -- students have a student ID and batch, teachers have a designation: never both
+  if v_type = 'teacher' then v_sid := ''; v_batch := ''; else v_desig := ''; end if;
 
   -- the photo must be one the registration page uploaded to member-photos/requests/
   if v_photo <> '' and v_photo !~ '^requests/[0-9a-f-]{36}\.(jpg|png|webp)$' then
     raise exception 'INVALID_PHOTO: unexpected photo path.' using errcode = 'P0001';
   end if;
 
-  insert into public.profiles (id, full_name, email, student_id, department, batch, photo_path, role, status, email_confirmed_at)
-  values (new.id, v_name, new.email, v_sid, v_dept, v_batch, nullif(v_photo, ''), v_role, v_status, new.email_confirmed_at);
+  insert into public.profiles (id, full_name, email, member_type, student_id, department, batch, designation, photo_path, role, status, email_confirmed_at)
+  values (new.id, v_name, new.email, v_type, nullif(v_sid, ''), v_dept, nullif(v_batch, ''), nullif(v_desig, ''),
+          nullif(v_photo, ''), v_role, v_status, new.email_confirmed_at);
 
   return new;
 end $$;
@@ -491,10 +547,12 @@ begin
        or new.student_id is distinct from old.student_id
        or new.department is distinct from old.department
        or new.batch is distinct from old.batch
+       or new.member_type is distinct from old.member_type
+       or new.designation is distinct from old.designation
        or new.review_note is distinct from old.review_note
        or new.reviewed_by is distinct from old.reviewed_by
        or new.reviewed_at is distinct from old.reviewed_at then
-      raise exception 'Changes to your name, student ID, department or batch need admin approval.' using errcode = '42501';
+      raise exception 'Changes to your name, student ID, department, batch or designation need admin approval.' using errcode = '42501';
     end if;
   end if;
   return new;
@@ -709,11 +767,13 @@ begin
   end if;
 
   for r in select key, value from jsonb_each_text(p_changes) loop
-    if r.key not in ('full_name', 'student_id', 'department', 'batch') then
+    if r.key not in ('full_name', 'student_id', 'department', 'batch', 'designation')
+       or (p.member_type = 'teacher' and r.key in ('student_id', 'batch'))
+       or (p.member_type = 'student' and r.key = 'designation') then
       raise exception 'You cannot request a change to %.', r.key using errcode = 'P0001';
     end if;
     v_val := btrim(r.value);
-    if v_val = '' or char_length(v_val) > (case when r.key in ('full_name', 'department') then 120 else 40 end)
+    if v_val = '' or char_length(v_val) > (case when r.key in ('full_name', 'department', 'designation') then 120 else 40 end)
        or (r.key = 'full_name' and char_length(v_val) < 2) then
       raise exception 'Check the new value for %.', r.key using errcode = 'P0001';
     end if;
@@ -772,7 +832,8 @@ begin
        set full_name  = coalesce(r.changes ->> 'full_name',  full_name),
            student_id = coalesce(r.changes ->> 'student_id', student_id),
            department = coalesce(r.changes ->> 'department', department),
-           batch      = coalesce(r.changes ->> 'batch',      batch)
+           batch      = coalesce(r.changes ->> 'batch',      batch),
+           designation = coalesce(r.changes ->> 'designation', designation)
      where id = r.user_id;
   end if;
 
@@ -862,7 +923,82 @@ begin
   delete from auth.users where id = p_user_id;      -- cascades to the profile and their content
 end $$;
 
+-- 6.5 An author submits an edit of their PUBLISHED article for review (the live version stays untouched).
+create or replace function public.submit_article_revision(
+  p_article_id uuid, p_title text, p_excerpt text, p_body text, p_tags text[], p_cover text)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  a     public.articles%rowtype;
+  v_id  uuid;
+begin
+  if v_uid is null or not public.is_member() then
+    raise exception 'Only approved members can do this.' using errcode = '42501';
+  end if;
+  select * into a from public.articles where id = p_article_id;
+  if not found or a.author_id <> v_uid then
+    raise exception 'You can only edit your own articles.' using errcode = '42501';
+  end if;
+  if a.status <> 'approved' then
+    raise exception 'This article is not published; edit it directly.' using errcode = 'P0001';
+  end if;
+  if btrim(p_title) = a.title
+     and coalesce(nullif(btrim(p_excerpt), ''), '') = coalesce(a.excerpt, '')
+     and p_body = a.body_md
+     and coalesce(p_tags, '{}') = a.tags
+     and p_cover is not distinct from a.cover_image_url then
+    raise exception 'You have not changed anything.' using errcode = 'P0001';
+  end if;
+
+  delete from public.article_revisions where article_id = p_article_id and status = 'pending';
+  insert into public.article_revisions (article_id, author_id, title, excerpt, body_md, tags, cover_image_url)
+  values (p_article_id, v_uid, btrim(p_title), nullif(btrim(coalesce(p_excerpt, '')), ''), p_body, coalesce(p_tags, '{}'), p_cover)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- 6.6 An admin approves (copies the edit onto the live article) or rejects an edit request.
+--     Returns the cover images involved so the app can delete the one that is no longer used.
+create or replace function public.review_article_revision(p_revision_id uuid, p_approve boolean, p_note text default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  r public.article_revisions%rowtype;
+  a public.articles%rowtype;
+begin
+  if not public.is_admin() then
+    raise exception 'Admins only.' using errcode = '42501';
+  end if;
+  select * into r from public.article_revisions where id = p_revision_id for update;
+  if not found or r.status <> 'pending' then
+    raise exception 'This edit request has already been handled.' using errcode = 'P0001';
+  end if;
+  select * into a from public.articles where id = r.article_id for update;
+
+  if p_approve then
+    update public.articles
+       set title = r.title, excerpt = r.excerpt, body_md = r.body_md, tags = r.tags, cover_image_url = r.cover_image_url
+     where id = r.article_id;
+  end if;
+
+  update public.article_revisions
+     set status      = (case when p_approve then 'approved' else 'rejected' end)::public.change_status,
+         review_note = nullif(btrim(coalesce(p_note, '')), ''),
+         reviewed_by = (select auth.uid()),
+         reviewed_at = now()
+   where id = p_revision_id;
+
+  return jsonb_build_object('approved', p_approve, 'old_cover', a.cover_image_url, 'new_cover', r.cover_image_url);
+end $$;
+
 revoke all on function public.request_profile_change(jsonb)                from public, anon;
+revoke all on function public.submit_article_revision(uuid, text, text, text, text[], text) from public, anon;
+revoke all on function public.review_article_revision(uuid, boolean, text) from public, anon;
+grant execute on function public.submit_article_revision(uuid, text, text, text, text[], text) to authenticated;
+grant execute on function public.review_article_revision(uuid, boolean, text) to authenticated;
 revoke all on function public.cancel_profile_change()                      from public, anon;
 revoke all on function public.review_profile_change(uuid, boolean, text)   from public, anon;
 revoke all on function public.add_admin(text)                              from public, anon;
@@ -896,6 +1032,7 @@ alter table public.profile_change_requests enable row level security;
 alter table public.admin_invites     enable row level security;
 alter table public.news              enable row level security;
 alter table public.articles          enable row level security;
+alter table public.article_revisions enable row level security;
 alter table public.article_reactions enable row level security;
 alter table public.article_comments  enable row level security;
 alter table public.panel_members     enable row level security;
@@ -906,7 +1043,7 @@ alter table public.resource_files    enable row level security;
 alter table public.gallery           enable row level security;
 
 -- Belt and braces: anonymous users never touch these tables at all.
-revoke all on public.profiles, public.profile_change_requests, public.admin_invites, public.resource_files from anon;
+revoke all on public.profiles, public.profile_change_requests, public.admin_invites, public.resource_files, public.article_revisions from anon;
 
 -- 7.1 profiles — a person sees their own row; admins see everyone.
 --     No INSERT or DELETE policy: rows are created by the signup trigger and
@@ -974,6 +1111,14 @@ create policy articles_author_delete_unapproved on public.articles
 create policy articles_admin_all on public.articles
   for all to authenticated
   using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- 7.4b article_revisions — authors see their own, admins see all; decisions happen in review_article_revision().
+create policy article_revisions_select on public.article_revisions
+  for select to authenticated
+  using (author_id = (select auth.uid()) or (select public.is_admin()));
+create policy article_revisions_withdraw on public.article_revisions
+  for delete to authenticated
+  using (author_id = (select auth.uid()) and status = 'pending');
 
 -- 7.5 article_reactions --------------------------------------------------
 -- Counts are public (rows of approved articles). Only user_id + reaction are

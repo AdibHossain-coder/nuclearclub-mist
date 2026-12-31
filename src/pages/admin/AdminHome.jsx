@@ -19,10 +19,12 @@ async function loadCounts() {
     count('articles', (q) => q.eq('status', 'pending')),
     count('profiles', (q) => q.eq('role', 'member').eq('status', 'approved')),
     count('profiles', (q) => q.eq('role', 'admin')),
+    count('article_revisions', (q) => q.eq('status', 'pending')),
   ])
   const error = results.find((r) => r.error)?.error ?? null
-  const [requests, edits, articles, members, admins] = results.map((r) => r.count)
-  return { error, data: error ? null : { requests, edits, articles, members, admins } }
+  const [requests, edits, articles, members, admins, articleEdits] = results.map((r) => r.count)
+  // new articles and edits to published ones both wait in the moderation queue
+  return { error, data: error ? null : { requests, edits, articles: (articles ?? 0) + (articleEdits ?? 0), members, admins } }
 }
 
 function Stat({ label, value, to, urgent }) {

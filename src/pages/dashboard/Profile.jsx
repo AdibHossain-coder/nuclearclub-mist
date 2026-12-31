@@ -12,14 +12,20 @@ import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import MemberAvatar from '@/components/ui/MemberAvatar'
+import { isTeacher, memberSummary } from '@/lib/people'
 
-const FIELDS = [
+const FIELDS_STUDENT = [
   ['full_name', 'Full name'],
   ['student_id', 'Student ID'],
   ['department', 'Department'],
   ['batch', 'Batch'],
 ]
-const LABEL = Object.fromEntries(FIELDS)
+const FIELDS_TEACHER = [
+  ['full_name', 'Full name'],
+  ['designation', 'Designation'],
+  ['department', 'Department'],
+]
+const LABEL = Object.fromEntries([...FIELDS_STUDENT, ...FIELDS_TEACHER])
 
 function Section({ title, children, hint }) {
   return (
@@ -70,11 +76,12 @@ function AboutEditor({ profile, onSaved }) {
   )
 }
 
-/** Name / student ID / department / batch. Members send a request; admins edit directly. */
+/** Name / student ID / department / batch (students) or designation (teachers). Members send a request; admins edit directly. */
 function DetailsEditor({ profile, isAdmin, onSaved }) {
+  const FIELDS = isTeacher(profile) ? FIELDS_TEACHER : FIELDS_STUDENT
   const requestQuery = useQuery(
     () => supabase.from('profile_change_requests').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(1),
-    [profile.id, profile.full_name, profile.student_id, profile.department, profile.batch],
+    [profile.id, profile.full_name, profile.student_id, profile.department, profile.batch, profile.designation],
   )
   const last = requestQuery.data?.[0]
   const pending = last?.status === 'pending' ? last : null
@@ -84,11 +91,11 @@ function DetailsEditor({ profile, isAdmin, onSaved }) {
   const [state, setState] = useState({ busy: false, error: '', notice: '' })
 
   const start = () => {
-    setForm({ full_name: profile.full_name, student_id: profile.student_id, department: profile.department, batch: profile.batch })
+    setForm(Object.fromEntries(FIELDS.map(([k]) => [k, profile[k] ?? ''])))
     setState({ busy: false, error: '', notice: '' })
     setEditing(true)
   }
-  const changed = Object.fromEntries(FIELDS.map(([k]) => [k, (form[k] ?? '').trim()]).filter(([k, v]) => v !== profile[k]))
+  const changed = Object.fromEntries(FIELDS.map(([k]) => [k, (form[k] ?? '').trim()]).filter(([k, v]) => v !== (profile[k] ?? '')))
 
   async function submit(e) {
     e.preventDefault()
@@ -241,7 +248,7 @@ export default function Profile() {
               <h1 className="text-3xl sm:text-4xl">{profile.full_name}</h1>
               <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
                 {isSuperAdmin ? <Badge tone="dark">Super admin</Badge> : <Badge tone={isAdmin ? 'dark' : 'glow'}>{isAdmin ? 'Admin' : 'Member'}</Badge>}
-                <span>{profile.department} · Batch {profile.batch}</span>
+                <span>{memberSummary(profile)}</span>
               </p>
             </div>
           </div>
@@ -257,7 +264,7 @@ export default function Profile() {
         </Section>
         <Section
           title="Details"
-          hint={isAdmin ? 'As an admin you can edit your own details directly.' : 'Your name, student ID, department and batch are verified by the club. Edits are sent to an admin for approval.'}
+          hint={isAdmin ? 'As an admin you can edit your own details directly.' : isTeacher(profile) ? 'Your name, designation and department are verified by the club. Edits are sent to an admin for approval.' : 'Your name, student ID, department and batch are verified by the club. Edits are sent to an admin for approval.'}
         >
           <DetailsEditor profile={profile} isAdmin={isAdmin} onSaved={refreshProfile} />
         </Section>

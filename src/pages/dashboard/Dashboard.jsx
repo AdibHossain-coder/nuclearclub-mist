@@ -1,3 +1,4 @@
+import { memberSummary } from '@/lib/people'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BookOpen, CircleCheck, LogOut, PenLine, ShieldCheck, UserRound } from 'lucide-react'
@@ -29,7 +30,7 @@ export default function Dashboard() {
             <div>
               <p className="flex items-center gap-2 text-sm text-muted">
                 {isSuperAdmin ? <Badge tone="dark">Super admin</Badge> : <Badge tone={isAdmin ? 'dark' : 'glow'}>{isAdmin ? 'Admin' : 'Member'}</Badge>}
-                <span>{profile?.department} · Batch {profile?.batch}</span>
+                <span>{profile ? memberSummary(profile) : ''}</span>
               </p>
               <h1 className="mt-2 text-3xl sm:text-4xl">Welcome, {profile?.full_name?.split(' ')[0] ?? 'member'}</h1>
             </div>

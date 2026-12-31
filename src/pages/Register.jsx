@@ -7,16 +7,21 @@ import AuthCard, { FormAlert } from '@/components/auth/AuthCard'
 import Turnstile, { captchaEnabled } from '@/components/auth/Turnstile'
 import Avatar from '@/components/ui/Avatar'
 import Button from '@/components/ui/Button'
-import { Field, Input, PasswordInput } from '@/components/ui/Input'
+import { Field, Input, PasswordInput, Select } from '@/components/ui/Input'
+import { MEMBER_TYPES } from '@/lib/people'
 
-const empty = { fullName: '', studentId: '', department: '', batch: '', email: '', password: '' }
+const empty = { memberType: 'student', fullName: '', studentId: '', department: '', batch: '', designation: '', email: '', password: '' }
 
 function validate(v, photo) {
   const e = {}
   if (v.fullName.trim().length < 2) e.fullName = 'Enter your full name.'
-  if (!v.studentId.trim()) e.studentId = 'Enter your student ID.'
+  if (v.memberType === 'teacher') {
+    if (!v.designation.trim()) e.designation = 'Enter your designation, e.g. Lecturer or Research Assistant.'
+  } else {
+    if (!v.studentId.trim()) e.studentId = 'Enter your student ID.'
+    if (!v.batch.trim()) e.batch = 'Enter your batch.'
+  }
   if (!v.department.trim()) e.department = 'Enter your department.'
-  if (!v.batch.trim()) e.batch = 'Enter your batch.'
   if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) e.email = 'Enter a valid email address.'
   if (v.password.length < 8) e.password = 'Use at least 8 characters.'
   if (!photo) e.photo = 'Add a clear photo of yourself so the club can verify your application.'
@@ -110,7 +115,7 @@ export default function Register() {
     <AuthCard
       wide
       title="Apply for membership"
-      intro="Fill in your details and a photo. Club admins review every application, and you can log in once yours is approved."
+      intro="Students, alumni, teachers and research assistants can all apply. Fill in your details and a photo. Club admins review every application, and you can log in once yours is approved."
       footer={
         <p>
           Already approved?{' '}
@@ -125,12 +130,27 @@ export default function Register() {
         <Field label="Full name" error={errors.fullName} className="sm:col-span-2">
           {(p) => <Input {...p} autoComplete="name" required value={values.fullName} onChange={set('fullName')} />}
         </Field>
-        <Field label="Student ID" error={errors.studentId}>
-          {(p) => <Input {...p} autoComplete="off" required value={values.studentId} onChange={set('studentId')} />}
+        <Field label="I am a" className="sm:col-span-2">
+          {(p) => (
+            <Select {...p} value={values.memberType} onChange={set('memberType')}>
+              {MEMBER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </Select>
+          )}
         </Field>
-        <Field label="Batch" error={errors.batch}>
-          {(p) => <Input {...p} autoComplete="off" required value={values.batch} onChange={set('batch')} />}
-        </Field>
+        {values.memberType === 'teacher' ? (
+          <Field label="Designation" error={errors.designation} className="sm:col-span-2">
+            {(p) => <Input {...p} autoComplete="organization-title" required value={values.designation} onChange={set('designation')} placeholder="e.g. Lecturer, Assistant Professor, Research Assistant" />}
+          </Field>
+        ) : (
+          <>
+            <Field label="Student ID" error={errors.studentId}>
+              {(p) => <Input {...p} autoComplete="off" required value={values.studentId} onChange={set('studentId')} />}
+            </Field>
+            <Field label="Batch" error={errors.batch}>
+              {(p) => <Input {...p} autoComplete="off" required value={values.batch} onChange={set('batch')} />}
+            </Field>
+          </>
+        )}
         <Field label="Department" error={errors.department} className="sm:col-span-2">
           {(p) => <Input {...p} autoComplete="off" required value={values.department} onChange={set('department')} placeholder="e.g. Nuclear Science and Engineering" />}
         </Field>

@@ -17,6 +17,7 @@ drop trigger if exists on_auth_user_created on auth.users;
 
 -- 2. tables (policies and table triggers go with them)
 drop table if exists
+  public.article_revisions,
   public.article_comments,
   public.article_reactions,
   public.articles,
@@ -45,7 +46,7 @@ begin
        and p.proname = any (array[
          'is_admin','is_member','is_super_admin','photo_in_use','slugify','set_updated_at','set_slug',
          'handle_new_user','sync_auth_ban','sync_email_confirmed','profiles_guard','articles_before_write','comments_before_write',
-         'request_profile_change','cancel_profile_change','review_profile_change',
+         'request_profile_change','cancel_profile_change','review_profile_change','submit_article_revision','review_article_revision','admin_email_confirmed',
          'add_admin','remove_admin','cancel_admin_invite','admin_delete_member',
          'check_membership_number','admin_add_memberships','admin_release_membership'])
   loop

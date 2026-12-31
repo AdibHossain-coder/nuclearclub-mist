@@ -3,22 +3,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ImagePlus, Info, LoaderCircle } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { BUCKETS, pathFromPublicUrl, removeFile, uploadFile, validateImage } from '@/lib/storage'
-import { LABELS } from '@/lib/format'
+import { asTags, countTags, PRESET_TAGS } from '@/lib/tags'
 import { useAuth } from '@/context/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { FormAlert } from '@/components/auth/AuthCard'
 import MarkdownEditor from '@/components/articles/MarkdownEditor'
+import TagPicker from '@/components/articles/TagPicker'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
 import EmptyState from '@/components/ui/EmptyState'
-import { Field, Input, Select, Textarea } from '@/components/ui/Input'
+import { Field, Input, Textarea } from '@/components/ui/Input'
 import Skeleton from '@/components/ui/Skeleton'
 
-const BLANK = { title: '', category: 'explainer', tags: '', excerpt: '', body: '', cover: null }
+const BLANK = { title: '', tags: [], excerpt: '', body: '', cover: null }
 const MIN_BODY = 50
-
-const parseTags = (text) =>
-  [...new Set(text.split(',').map((t) => t.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 30)).filter(Boolean))].slice(0, 8)
 
 function validate(v) {
   const e = {}
@@ -26,14 +24,18 @@ function validate(v) {
   if (v.title.trim().length > 200) e.title = 'Keep the title under 200 characters.'
   if (v.excerpt.length > 400) e.excerpt = 'Keep the summary under 400 characters.'
   if (v.body.trim().length < MIN_BODY) e.body = `Write at least ${MIN_BODY} characters of content.`
-  if (parseTags(v.tags).length === 0 && v.tags.trim().length > 0) e.tags = 'Separate tags with commas.'
   return e
 }
 
-function EditorForm({ initial, articleId, feedback }) {
+/**
+ * `mode`: 'new' (first submission), 'draft' (a pending or rejected article, edited in place) or
+ * 'revision' (a PUBLISHED article: the edit is sent to an admin and the live version stays until it is approved).
+ */
+function EditorForm({ initial, articleId, feedback, mode = 'new', liveCover = null, hasPendingRevision = false }) {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const isNew = !articleId
+  const isNew = mode === 'new'
+  const isRevision = mode === 'revision'
   const draftKey = `mnec-draft:${user.id}`
 
   // New articles restore an unsaved draft from this browser, if there is one.
@@ -42,7 +44,7 @@ function EditorForm({ initial, articleId, feedback }) {
     try {
       const raw = localStorage.getItem(draftKey)
       const d = raw ? JSON.parse(raw) : null
-      return d && (d.title || d.body) ? { ...BLANK, ...d, cover: null } : null
+      return d && (d.title || d.body) ? { ...BLANK, ...d, tags: asTags(d.tags), cover: null } : null
     } catch {
       return null
     }
@@ -55,6 +57,8 @@ function EditorForm({ initial, articleId, feedback }) {
   const [uploading, setUploading] = useState(false)
   const [coverError, setCoverError] = useState('')
   const fileInput = useRef(null)
+  const tagQuery = useQuery(() => supabase.from('articles').select('tags').eq('status', 'approved').limit(300), [])
+  const suggestions = useMemo(() => [...new Set([...PRESET_TAGS, ...countTags(tagQuery.data).map((t) => t.tag)])], [tagQuery.data])
   const sessionUploads = useRef(new Set()) // covers uploaded in this visit (safe to delete if replaced)
   const submitted = useRef(false)
 
@@ -138,33 +142,52 @@ function EditorForm({ initial, articleId, feedback }) {
       title: values.title.trim(),
       excerpt: values.excerpt.trim() || null,
       body_md: values.body,
-      category: values.category,
-      tags: parseTags(values.tags),
+      tags: values.tags,
       cover_image_url: values.cover,
     }
-    const { error } = isNew
-      ? await supabase.from('articles').insert(payload)
-      : await supabase.from('articles').update(payload).eq('id', articleId)
+    let error
+    if (isRevision) {
+      ;({ error } = await supabase.rpc('submit_article_revision', {
+        p_article_id: articleId,
+        p_title: payload.title,
+        p_excerpt: payload.excerpt,
+        p_body: payload.body_md,
+        p_tags: payload.tags,
+        p_cover: payload.cover_image_url,
+      }))
+    } else if (isNew) {
+      ;({ error } = await supabase.from('articles').insert(payload))
+    } else {
+      ;({ error } = await supabase.from('articles').update(payload).eq('id', articleId))
+    }
     setBusy(false)
 
     if (error) {
       setFormError(
-        /row-level security|permission/i.test(error.message)
-          ? 'This article can no longer be edited — it may have been approved in the meantime.'
-          : 'We could not save your article. Please try again.',
+        /not changed anything/i.test(error.message)
+          ? 'You have not changed anything yet.'
+          : /row-level security|permission|not published|only edit/i.test(error.message)
+            ? 'This article can no longer be edited this way. Go back to the dashboard and open it again.'
+            : 'We could not save your article. Please try again.',
       )
       return
     }
 
-    // The saved cover changed: the old file is no longer used.
-    if (!isNew && initial.cover && initial.cover !== values.cover) {
+    // The saved cover changed: the old file is no longer used (but never the cover of the live article).
+    if (!isNew && initial.cover && initial.cover !== values.cover && initial.cover !== liveCover) {
       try { await removeFile(BUCKETS.covers, pathFromPublicUrl(BUCKETS.covers, initial.cover)) } catch { /* ignore */ }
     }
     submitted.current = true
     try { localStorage.removeItem(draftKey) } catch { /* ignore */ }
     navigate('/dashboard', {
       replace: true,
-      state: { flash: isNew ? 'Thanks! Your article was submitted and is waiting for review.' : 'Your changes were saved and the article is back in the review queue.' },
+      state: {
+        flash: isNew
+          ? 'Thanks! Your article was submitted and is waiting for review.'
+          : isRevision
+            ? 'Your edit was sent for review. The published version stays online until an admin approves it.'
+            : 'Your changes were saved and the article is back in the review queue.',
+      },
     })
   }
 
@@ -173,9 +196,18 @@ function EditorForm({ initial, articleId, feedback }) {
       {restored && (
         <FormAlert tone="ok">We restored the draft you were working on. Add a cover image again if you had one.</FormAlert>
       )}
+      {isRevision && (
+        <div className="rounded-md border border-glow-500/30 bg-glow-100 px-4 py-3 text-sm">
+          <p className="font-semibold text-glow-700">You are editing a published article</p>
+          <p className="mt-1 text-navy-800">
+            Your changes will not go live until an admin approves them. Until then the current version stays online.
+            {hasPendingRevision && ' You already have an edit waiting for review; saving replaces it.'}
+          </p>
+        </div>
+      )}
       {feedback && (
         <div className="rounded-md border border-danger-700/25 bg-danger-100 px-4 py-3 text-sm text-danger-700">
-          <p className="font-semibold">Reviewer's note</p>
+          <p className="font-semibold">{isRevision ? "Reviewer's note on your last edit" : "Reviewer's note"}</p>
           <p className="mt-1 whitespace-pre-line">{feedback}</p>
         </div>
       )}
@@ -185,18 +217,13 @@ function EditorForm({ initial, articleId, feedback }) {
         {(p) => <Input {...p} maxLength={200} value={values.title} onChange={set('title')} placeholder="What is your article about?" />}
       </Field>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <Field label="Category">
-          {(p) => (
-            <Select {...p} value={values.category} onChange={set('category')}>
-              {Object.entries(LABELS.article).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </Select>
-          )}
-        </Field>
-        <Field label="Tags" hint="Up to 8, separated by commas — e.g. reactor, neutronics" error={errors.tags}>
-          {(p) => <Input {...p} value={values.tags} onChange={set('tags')} />}
-        </Field>
-      </div>
+      <Field
+        label="Tags"
+        hint={`${values.tags.length}/8 selected. Pick as many as fit, or type a new tag and press Enter.`}
+        error={errors.tags}
+      >
+        {(p) => <TagPicker {...p} value={values.tags} suggestions={suggestions} onChange={(tags) => setValues((v) => ({ ...v, tags }))} />}
+      </Field>
 
       <Field
         label="Short summary"
@@ -250,7 +277,7 @@ function EditorForm({ initial, articleId, feedback }) {
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
         <Button type="submit" disabled={busy || uploading}>
-          {busy ? 'Submitting…' : isNew ? 'Submit for review' : 'Save and re-submit'}
+          {busy ? 'Submitting…' : isNew ? 'Submit for review' : isRevision ? 'Send edit for review' : 'Save and re-submit'}
         </Button>
         <Button to="/dashboard" variant="ghost">Cancel</Button>
       </div>
@@ -264,8 +291,12 @@ function Loaded({ id }) {
     () => supabase.from('articles').select('*').eq('id', id).maybeSingle(),
     [id],
   )
+  const revisions = useQuery(
+    () => supabase.from('article_revisions').select('*').eq('article_id', id).order('created_at', { ascending: false }).limit(5),
+    [id],
+  )
 
-  if (query.loading) return <div className="space-y-4"><Skeleton className="h-12" /><Skeleton className="h-96" /></div>
+  if (query.loading || revisions.loading) return <div className="space-y-4"><Skeleton className="h-12" /><Skeleton className="h-96" /></div>
   const a = query.data
   if (query.error || !a) {
     return <EmptyState title="We couldn't find that article" action={<Button to="/dashboard">Back to dashboard</Button>} />
@@ -273,22 +304,35 @@ function Loaded({ id }) {
   if (a.author_id !== user.id) {
     return <EmptyState title="You can only edit your own articles" action={<Button to="/dashboard">Back to dashboard</Button>} />
   }
-  if (a.status === 'approved') {
-    return (
-      <EmptyState title="Approved articles are locked" action={<Button to="/dashboard">Back to dashboard</Button>}>
-        Once an article is published it can't be changed. Ask a club admin if something needs correcting.
-      </EmptyState>
-    )
+
+  const published = a.status === 'approved'
+  const list = revisions.data ?? []
+  const pending = published ? list.find((r) => r.status === 'pending') : null
+  const lastReview = published && !pending ? list[0] : null
+  const source = pending ?? {
+    title: a.title, tags: a.tags, excerpt: a.excerpt, body_md: a.body_md, cover_image_url: a.cover_image_url,
   }
   const initial = {
-    title: a.title,
-    category: a.category,
-    tags: (a.tags ?? []).join(', '),
-    excerpt: a.excerpt ?? '',
-    body: a.body_md,
-    cover: a.cover_image_url,
+    title: source.title,
+    tags: asTags(source.tags),
+    excerpt: source.excerpt ?? '',
+    body: source.body_md,
+    cover: source.cover_image_url,
   }
-  return <EditorForm initial={initial} articleId={a.id} feedback={a.status === 'rejected' ? a.admin_feedback : null} />
+  const feedback = published
+    ? (lastReview?.status === 'rejected' ? lastReview.review_note : null)
+    : (a.status === 'rejected' ? a.admin_feedback : null)
+  return (
+    <EditorForm
+      key={pending?.id ?? a.id}
+      initial={initial}
+      articleId={a.id}
+      mode={published ? 'revision' : 'draft'}
+      liveCover={a.cover_image_url}
+      hasPendingRevision={Boolean(pending)}
+      feedback={feedback}
+    />
+  )
 }
 
 export default function ArticleEditor() {
@@ -302,11 +346,11 @@ export default function ArticleEditor() {
         <p className="mt-3 flex gap-2 text-muted">
           <Info className="mt-1 size-4 shrink-0" aria-hidden="true" />
           <span>
-            Submitted articles are reviewed by the club's admins. Once approved they are public; you can edit an
-            article only until then.
+            Submitted articles are reviewed by the club's admins before they are public. You can edit a published
+            article too, but the new version goes online only after an admin approves your edit.
           </span>
         </p>
-        <div className="mt-8">{id ? <Loaded id={id} /> : <EditorForm initial={BLANK} articleId={null} feedback={null} />}</div>
+        <div className="mt-8">{id ? <Loaded id={id} /> : <EditorForm initial={BLANK} articleId={null} feedback={null} mode="new" />}</div>
       </Container>
     </>
   )
